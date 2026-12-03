@@ -1,0 +1,530 @@
+<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
+<title>Trainer Wahrscheinlichkeit</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: Levelspiel auf dem Jahrmarkt am Abend. Startseite = Level-Pfad, Spielfeld = weiße Aufgabenkarte, Sterne fliegen zum Zähler oben */
+:root{
+  color-scheme:dark;
+  --nacht1:#1f1036; --nacht2:#341544; --nacht3:#4e1f33;
+  --text:#ffffff; --leise:#e2c6ee; --glas:rgba(255,255,255,.08); --glasrand:rgba(255,255,255,.2);
+  --gold:#ffd54a; --goldd:#f29a00; --gruen:#00a97e; --gruend:#00694e;
+  --karte:#ffffff; --tinte:#111111; --ok:#1b7a3e; --okbg:#e3f5e9; --err:#b3261e; --errbg:#fdecea;
+  --font:Arial,"Liberation Sans",Helvetica,sans-serif;
+}
+*{box-sizing:border-box}
+html{background:var(--nacht1)}
+body{margin:0;min-height:100vh;color:var(--text);font-family:var(--font);font-size:18px;line-height:1.45;
+  background:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px) 0 0/34px 34px,linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px) 0 0/34px 34px,radial-gradient(700px 380px at 85% -5%,rgba(255,150,60,.38) 0%,transparent 60%),radial-gradient(600px 360px at 5% 105%,rgba(255,80,140,.25) 0%,transparent 60%),linear-gradient(180deg,var(--nacht1) 0%,var(--nacht2) 55%,var(--nacht3) 100%);background-attachment:fixed;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:18px 28px}
+#himmel{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+.wrap{position:relative;z-index:1;max-width:1000px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.schule{font-size:.75rem;letter-spacing:.14em;color:var(--leise)}
+h1{margin:2px 0 0;font-size:clamp(1.7rem,4.5vw,2.5rem);line-height:1.1}
+h1 span{color:var(--gold)}
+.zaehler{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.1);border:1.5px solid rgba(255,255,255,.25);border-radius:999px;padding:7px 16px;font-weight:700;font-size:1.2rem;font-variant-numeric:tabular-nums;transition:transform .25s}
+.zaehler svg{width:28px;height:28px}
+.zaehlwerk{display:flex;gap:10px;flex-wrap:wrap}
+.bonus{display:inline-flex;align-items:center;gap:3px;font-size:.85rem;font-weight:700;color:#1b2559;background:#ffe98a;border-radius:999px;padding:2px 9px}
+.topf{display:flex;align-items:center;gap:6px;justify-content:center;color:#1b2559;font-size:.95rem}
+.topf i{width:16px;height:16px;border-radius:50%;border:2px solid #f2a900;display:inline-block}
+.topf i.voll{background:#ffd23f}
+.topf svg{width:30px;height:30px}
+.mflug{position:fixed;left:50%;top:45%;width:200px;height:200px;margin:-100px 0 0 -100px;z-index:50;pointer-events:none;perspective:600px}
+.mflug svg{width:100%;height:100%;filter:drop-shadow(0 0 22px rgba(255,213,74,.9))}
+.zaehler.puls{transform:scale(1.25);box-shadow:0 0 30px rgba(255,213,74,.7)}
+.sub{color:#f1e2f6;margin:0}
+#app{display:flex;flex-direction:column;gap:18px}
+/* Level-Pfad */
+.levels{position:relative;display:flex;flex-direction:column;gap:20px;padding-left:66px}
+.levels:before{content:"";position:absolute;left:28px;top:36px;bottom:36px;border-left:4px dashed rgba(255,255,255,.25)}
+.lv{position:relative;border-radius:20px;padding:16px 20px;background:var(--glas);border:1.5px solid var(--glasrand)}
+.lv .badge{position:absolute;left:-66px;top:14px;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:1.5rem;background:#5a2f74;border:3px solid rgba(255,255,255,.35)}
+.lv.aktiv{background:linear-gradient(135deg,rgba(255,213,74,.16),rgba(0,169,126,.14));border:2px solid var(--gold);box-shadow:0 0 40px rgba(255,213,74,.22)}
+.lv.aktiv .badge{background:var(--gold);color:#1b2559;border-color:#fff}
+.lv.zu{opacity:.62}
+.lvkopf{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.tag{font-size:.8rem;letter-spacing:.18em;color:var(--gold);font-weight:700}
+.lvkopf h2{margin:2px 0 0;font-size:1.45rem;text-wrap:balance}
+.lv.zu h2{color:#e6d3ef}
+.klein{font-size:.85rem;color:var(--leise)}
+.zahl{display:flex;align-items:center;gap:6px;color:#f5eafa;font-size:.95rem}
+.zahl svg{width:20px;height:20px}
+.bahn{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:16px}
+.bahn .linie{position:absolute;left:12.5%;right:12.5%;top:41px;height:6px;border-radius:3px;background:rgba(255,255,255,.2)}
+.bahn .linie i{display:block;height:100%;border-radius:3px;background:var(--gold)}
+.node{position:relative;display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center;min-width:0}
+.kreis{width:88px;height:88px;border-radius:50%;display:grid;place-items:center;font-size:1.6rem;font-weight:800;background:#5a2f74;border:4px solid rgba(255,255,255,.3);color:#fff;padding:0;cursor:pointer}
+.node.fertig .kreis{background:radial-gradient(circle at 35% 30%,#ffe98a,#f5b400);color:#5a3b00;border-color:#fff3c4}
+.node.jetzt .kreis{background:#fff;color:#1b2559;border-color:var(--gold);box-shadow:0 0 0 8px rgba(255,213,74,.25),0 0 30px rgba(255,213,74,.7);animation:puls 2s ease-in-out infinite}
+.node.zu .kreis{background:#3a1d4e;color:#a98bbd;cursor:not-allowed}
+@keyframes puls{50%{box-shadow:0 0 0 14px rgba(255,213,74,.12),0 0 40px rgba(255,213,74,.9)}}
+.node b{font-size:1rem}
+.sterne{display:flex;gap:3px}
+.sterne svg{width:28px;height:28px}
+.btn{font:inherit;cursor:pointer;border:0;background:var(--gruen);color:#fff;font-weight:800;font-size:1rem;border-radius:999px;padding:9px 22px;box-shadow:0 5px 0 var(--gruend);touch-action:manipulation}
+.btn:active{transform:translateY(3px);box-shadow:0 2px 0 var(--gruend)}
+.btn.hell{background:rgba(255,255,255,.14);box-shadow:0 5px 0 rgba(0,0,0,.35)}
+.btn.gold{background:var(--gold);color:#1b2559;box-shadow:0 5px 0 #b88a00}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.boss{background:linear-gradient(135deg,rgba(220,60,60,.22),rgba(255,213,74,.10));border:1.5px dashed rgba(255,120,120,.7)}
+.boss .badge{background:#7a1f2b}
+.boss.aktiv{border:2px solid #ff7a7a;box-shadow:0 0 40px rgba(255,90,90,.3)}
+.boss.aktiv .badge{background:#d23a3a;color:#fff}
+.bossrow{display:flex;align-items:center;gap:16px;margin-top:12px;flex-wrap:wrap}
+details{border:1.5px dashed var(--glasrand);border-radius:12px;padding:8px 14px;color:var(--leise)}
+summary{cursor:pointer}
+.lehrer{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px}
+input[type=text]{font:inherit;border:2px solid var(--glasrand);background:rgba(0,0,0,.25);color:#fff;border-radius:10px;padding:8px 12px;width:12em;max-width:100%}
+.msg{font-size:.9rem}
+/* Spielfeld */
+.bar{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center}
+.bar .titel{font-weight:700}
+.bar .titel small{display:block;font-weight:400;color:var(--leise);font-size:.85rem}
+.dots{display:flex;gap:6px;flex-wrap:wrap}
+.dot{width:18px;height:18px;border-radius:50%;border:2px solid rgba(255,255,255,.35)}
+.dot.ok{background:#3fd08a;border-color:#3fd08a} .dot.err{background:#ff6b6b;border-color:#ff6b6b} .dot.now{border-color:var(--gold);box-shadow:0 0 10px var(--gold)}
+.card{position:relative;background:var(--karte);color:var(--tinte);border-radius:20px;padding:20px;display:flex;flex-direction:column;gap:14px;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+.frage{font-size:1.3rem;font-weight:700;margin:0}
+.fig{display:flex;justify-content:center}
+.fig svg{width:100%;max-width:460px;height:auto}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.opts button{font:inherit;cursor:pointer;padding:14px 10px;font-size:1.1rem;font-weight:700;border:2.5px solid #1b2559;border-radius:14px;background:#fff;color:#1b2559;box-shadow:0 4px 0 #1b2559;touch-action:manipulation}
+.opts button:disabled{cursor:default}
+.opts button.richtig{background:var(--okbg);border-color:var(--ok);color:var(--ok);box-shadow:0 4px 0 var(--ok)}
+.opts button.falsch{background:var(--errbg);border-color:var(--err);color:var(--err);box-shadow:0 4px 0 var(--err)}
+.num{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:1.2rem}
+.num input{font:inherit;font-size:1.3rem;width:6em;text-align:center;border:2.5px solid #1b2559;border-radius:12px;padding:8px;color:#111;background:#fff}
+.fb{padding:12px 16px;font-weight:700;border-radius:12px}
+.fb.ok{background:var(--okbg);color:var(--ok)} .fb.err{background:var(--errbg);color:var(--err)}
+
+.row{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+.ende{align-items:center;text-align:center}
+.ende .gross{display:flex;gap:10px}
+.ende .gross svg{width:64px;height:64px}
+.ende .frage{color:#1b2559}
+/* Sternflug */
+.flug{position:fixed;left:50%;top:45%;width:170px;height:170px;margin:-85px 0 0 -85px;z-index:50;pointer-events:none;filter:drop-shadow(0 0 25px rgba(255,213,74,.9))}
+.glitzer{position:fixed;z-index:49;width:10px;height:10px;border-radius:50%;background:#fff3b0;pointer-events:none;box-shadow:0 0 12px #ffd54a}
+.banner{background:linear-gradient(90deg,var(--gold),#ffe98a);color:#1b2559;font-weight:800;border-radius:14px;padding:10px 16px;text-align:center}
+.fuss{text-align:right;color:var(--leise);font-size:.82rem;font-style:italic;margin:6px 0 0}
+@media (max-width:640px){
+  .bahn{grid-template-columns:repeat(2,minmax(0,1fr))}.bahn .linie{display:none}
+  .levels{padding-left:0}.levels:before{display:none}.lv .badge{position:static;width:44px;height:44px;font-size:1.1rem;margin-bottom:8px}
+  .kreis{width:72px;height:72px;font-size:1.3rem}
+  .lv.master .bahn{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.fr{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1.1;margin:0 .12em;font-size:.95em}
+.fr span:first-child{border-bottom:2px solid currentColor;padding:0 .15em}
+.frage .fr{font-size:1em}
+.cG{color:#1565C0}.cW{color:#C2410C}.cP{color:#2e7d32}
+.num .einheit{font-weight:700}
+.opts button.gelb{background:#FFF3B0;border-color:#C99700;color:#7a5a00;box-shadow:0 4px 0 #C99700}
+.num input.gelb{background:#FFF3B0;border-color:#C99700}
+.fb.hinweis{background:#FFF3B0;color:#7a5a00}
+.fb > span{display:block;font-weight:400;color:var(--tinte);margin-top:4px}
+.fb span.fr{display:inline-flex;margin:0 .12em}.fb .fr span{display:block;margin:0}
+.form{display:flex;flex-direction:column;gap:16px;font-size:1.25rem}
+.glw,.glx{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.glb{display:inline-flex;flex-direction:column;align-items:center;gap:6px;font-weight:700}
+.glb .oben{border-bottom:3px solid #111;padding:0 6px 8px}
+.glb > span:last-child{min-height:52px;display:flex;align-items:center;gap:6px}
+.gleich{font-size:1.6rem;font-weight:700}
+.form input.fx{font:inherit;font-size:1.25rem;width:5em;text-align:center;border:2.5px solid #1b2559;border-radius:12px;padding:6px;color:#111;background:#fff}
+.form input.fx.satz{display:block;width:100%;box-sizing:border-box;text-align:left;margin-top:6px;font-weight:400}
+.form input.fx.gelb{background:#FFF3B0;border-color:#C99700}
+.form input.fx.gut{background:var(--okbg);border-color:var(--ok)}
+.form input.fx.schlecht{background:var(--errbg);border-color:var(--err)}
+.form .einheit,.satzlab{font-weight:700}
+.dot.gelb{background:#ffd54a;border-color:#ffd54a}
+.fehlz{font-weight:700;font-size:.95rem;background:rgba(255,255,255,.12);border:1.5px solid rgba(255,255,255,.3);border-radius:999px;padding:5px 14px}
+.lv.master,.lv.master.aktiv{background:#141014;border:2px solid #d4af37;box-shadow:0 0 40px rgba(212,175,55,.22)}
+.lv.master .badge{background:#d4af37;color:#2a1e00;border-color:#f5d77a}
+.master .tag{color:#d4af37;letter-spacing:.22em}
+.master h2,.master.zu h2{color:#f5d77a}
+.master .klein{color:#cbb98a}
+.master .zahl{color:#f5d77a}
+.master .bahn{grid-template-columns:repeat(5,minmax(0,1fr))}
+.master .bahn .linie{left:10%;right:10%;background:#4a3d2a}
+.master .bahn .linie i{background:#d4af37}
+.master .node.fertig .kreis{background:radial-gradient(circle at 35% 30%,#fff3c4,#d4af37);color:#2a1e00;border-color:#fff3c4}
+.master .node.jetzt .kreis{background:#fff;color:#141014;border-color:#d4af37;box-shadow:0 0 0 8px rgba(212,175,55,.25),0 0 30px rgba(212,175,55,.7)}
+.master .node.zu .kreis{background:#2a2228;color:#8a7a6a;border-color:#5a4a3a}
+.master .btn{background:#d4af37;color:#2a1e00;box-shadow:0 5px 0 #8a6d14}
+.mcred{display:flex;align-items:center;gap:4px;color:#f5d77a;font-weight:700}
+.mcred svg{width:32px;height:32px}
+.ende .mgross svg{width:90px;height:90px}
+.fehlz.zuviel{background:#ff6b6b;border-color:#ff6b6b;color:#fff}
+
+/* Szene Jahrmarkt am Abend */
+:root{--nacht1:#1f1036;--nacht2:#341544;--nacht3:#4e1f33;--leise:#f1d6c4}
+body{background:linear-gradient(rgba(255,255,255,.03) 1px,transparent 1px) 0 0/34px 34px,linear-gradient(90deg,rgba(255,255,255,.03) 1px,transparent 1px) 0 0/34px 34px,radial-gradient(700px 380px at 85% -5%,rgba(255,150,60,.32),transparent 70%),radial-gradient(640px 360px at 0% 30%,rgba(255,80,150,.18),transparent 70%),linear-gradient(180deg,var(--nacht1),var(--nacht2) 55%,var(--nacht3))!important;background-attachment:fixed!important}
+.cV{color:#6A1B9A}.cO{color:#C2410C}.cGr{color:#555}.cB{color:#1565C0}.mform{font-size:1.2rem;font-weight:700;white-space:nowrap}.mform .fx{font:inherit;font-weight:400;height:1.9em;border:2px solid #333;border-radius:6px;padding:0 .3em}.mhilf{font-size:.85rem;color:#555;margin-top:4px}
+</style>
+</head><body>
+<svg id="himmel" aria-hidden="true"></svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2a8"/><stop offset=".45" stop-color="#ffd23f"/><stop offset="1" stop-color="#f29a00"/></linearGradient>
+<symbol id="credit" viewBox="0 0 300 300"><defs><radialGradient id="cg1" cx="40%" cy="35%"><stop offset="0" stop-color="#fff3b0"/><stop offset=".6" stop-color="#f4b400"/><stop offset="1" stop-color="#b47800"/></radialGradient></defs><circle cx="150" cy="150" r="140" fill="url(#cg1)" stroke="#5a3a00" stroke-width="9"/><circle cx="272.0" cy="150.0" r="9" fill="#fff8d6" stroke="#5a3a00" stroke-width="3"/><circle cx="255.7" cy="211.0" r="9" fill="#fff8d6" stroke="#5a3a00" stroke-width="3"/><circle cx="211.0" cy="255.7" r="9" fill="#fff8d6" stroke="#5a3a00" stroke-width="3"/><circle cx="150.0" cy="272.0" r="9" fill="#fff8d6" stroke="#5a3a00" stroke-width="3"/><circle cx="89.0" cy="255.7" r="9" fill="#fff8d6" stroke="#5a3a00" stroke-width="3"/><circle cx="44.3" cy="211.0" r="9" fill="#fff8d6" stroke="#5a3a00" stroke-width="3"/><circle cx="28.0" cy="150.0" r="9" fill="#fff8d6" stroke="#5a3a00" stroke-width="3"/><circle cx="44.3" cy="89.0" r="9" fill="#fff8d6" stroke="#5a3a00" stroke-width="3"/><circle cx="89.0" cy="44.3" r="9" fill="#fff8d6" stroke="#5a3a00" stroke-width="3"/><circle cx="150.0" cy="28.0" r="9" fill="#fff8d6" stroke="#5a3a00" stroke-width="3"/><circle cx="211.0" cy="44.3" r="9" fill="#fff8d6" stroke="#5a3a00" stroke-width="3"/><circle cx="255.7" cy="89.0" r="9" fill="#fff8d6" stroke="#5a3a00" stroke-width="3"/><path d="M150 150 L150.0 64.0 A86 86 0 0 1 224.5 107.0 Z" fill="#e53935" stroke="#5a3a00" stroke-width="5"/><path d="M150 150 L224.5 107.0 A86 86 0 0 1 224.5 193.0 Z" fill="#1e88e5" stroke="#5a3a00" stroke-width="5"/><path d="M150 150 L224.5 193.0 A86 86 0 0 1 150.0 236.0 Z" fill="#43a047" stroke="#5a3a00" stroke-width="5"/><path d="M150 150 L150.0 236.0 A86 86 0 0 1 75.5 193.0 Z" fill="#fdd835" stroke="#5a3a00" stroke-width="5"/><path d="M150 150 L75.5 193.0 A86 86 0 0 1 75.5 107.0 Z" fill="#8e24aa" stroke="#5a3a00" stroke-width="5"/><path d="M150 150 L75.5 107.0 A86 86 0 0 1 150.0 64.0 Z" fill="#fb8c00" stroke="#5a3a00" stroke-width="5"/><circle cx="150" cy="150" r="16" fill="#fff3b0" stroke="#5a3a00" stroke-width="6"/><path d="M132 20 L168 20 L150 58 Z" fill="#fff" stroke="#5a3a00" stroke-width="6" stroke-linejoin="round"/></symbol>
+  <symbol id="st" viewBox="0 0 24 24"><path d="M12 2.6l2.75 5.9 6.45.75-4.8 4.4 1.3 6.35L12 16.8 6.3 20l1.3-6.35-4.8-4.4 6.45-.75z" stroke-linejoin="round"/></symbol>
+</defs></svg>
+<div class="wrap">
+  <div class="top">
+    <div><div class="schule">EMIL-PETRI-SCHULE ARNSTADT – MATHEMATIK KLASSE 7</div><h1>Trainer <span>Wahrscheinlichkeit</span></h1></div>
+    <div class="zaehlwerk"><div class="zaehler" id="zaehler" aria-label="Gesammelte Sterne"><svg><use href="#st" fill="url(#gold)" stroke="#b86e00" stroke-width="1.2"/></svg><span id="zahl">0</span></div>
+    <div class="zaehler" id="muenzer" aria-label="Credits"><svg viewBox="0 0 300 300"><use href="#credit"/></svg><span id="mzahl">0</span></div></div>
+  </div>
+  <main id="app"></main>
+  <p class="fuss">Erstellt von Marion Klugmann (Dezember 2026) mit freundlicher Unterstützung von Claude.</p>
+</div>
+
+<script>
+(function(){
+/* ================= Daten ================= */
+const KEY="trainer-wahrscheinlichkeit-v1", CODE_H=1428710757, RUNDE=10, FEHLER_ERLAUBT=2;
+const erlaubt=n=>n<=5?1:FEHLER_ERLAUBT; /* kurze Runden (5 Sachaufgaben): nur 1 Fehler */
+const codeHash=t=>{let h=5381;for(const c of t)h=(h*33^c.charCodeAt(0))>>>0;return h;};
+const LEVELS=[
+  {nr:1,name:"Zufallsexperimente",spiele:[
+    {id:"1a",nr:"1-1",name:"Zufallsexperimente",gen:g1a},
+    {id:"1b",nr:"1-2",name:"Ereignisse",gen:g1b},
+    {id:"1c",nr:"1-3",name:"Gegenereignis",gen:g1c}]},
+  {nr:2,name:"kommt bald"},{nr:3,name:"kommt bald"},{nr:4,name:"kommt bald"},{nr:5,name:"kommt bald"}];
+const ALLE_LEVEL_DA=false; /* auf true setzen, wenn alle Level gebaut sind */
+const ALLE=LEVELS.flatMap(l=>l.spiele||[]);
+const BONUS_PRO_MUENZE=5, HTML=true, STD_EINHEIT="";
+let S={stars:{},bonus:{},topf:0,muenzen:0,mcredit:{},lehrer:false};
+try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(S,JSON.parse(r));}catch(e){}
+S.bonus=S.bonus||{};S.mcredit=S.mcredit||{};S.topf=S.topf||0;S.muenzen=S.muenzen||0;
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+const stars=id=>S.stars[id]||0;
+function offen(sp){if(S.lehrer)return true;const i=ALLE.findIndex(t=>t.id===sp.id);return ALLE.slice(0,i).every(t=>stars(t.id)>=1);} /* offen erst, wenn ALLE Spiele davor einen Stern haben */
+const bossOffen=()=>ALLE_LEVEL_DA&&(S.lehrer||ALLE.every(t=>stars(t.id)>=1));
+const summe=()=>Object.values(S.stars).reduce((a,b)=>a+b,0);
+
+/* ================= Hilfen ================= */
+const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+const rund=x=>Math.round(x*1e6)/1e6;
+const dez=x=>String(rund(x)).replace(".",",");
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");
+const fr=(z,n)=>`<span class="fr"><span>${z}</span><span>${n}</span></span>`;
+const G_=t=>`<b class="cG">${t}</b>`, W_=t=>`<b class="cW">${t}</b>`, P_=t=>`<b class="cP">${t}</b>`;
+function mc(q,svg,correct,wrongs,ex){const w=[...new Set(wrongs.filter(x=>x!==correct))].slice(0,3);const opts=shuffle([correct,...w]);return{q,svg,opts,ans:opts.indexOf(correct),ex};}
+const num=(q,n,unit,ex,svg)=>({q,svg,num:rund(n),unit,ex});
+function feld(n){let s='<svg viewBox="0 0 204 204" style="max-width:220px">';for(let k=0;k<100;k++){const r=Math.floor(k/10),c=k%10;
+  s+=`<rect x="${2+c*20}" y="${2+r*20}" width="20" height="20" fill="${k<n?"#7fb89a":"#fff"}" stroke="#555" stroke-width="1"/>`;}return s+'<rect x="2" y="2" width="200" height="200" fill="none" stroke="#000" stroke-width="2.5"/></svg>';}
+
+/* ================= Aufgaben: Zufall und Wahrscheinlichkeit ================= */
+const zahl=s=>{let t=String(s).replace(/\s/g,"").replace(/−/g,"-");return parseFloat(t.replace(",","."));};
+const RF={rot:"#E53935",blau:"#1E88E5",gelb:"#FFD54F",grün:"#43A047",lila:"#8E24AA",orange:"#FB8C00"};
+const PASTELL=["#FFE0B2","#BBDEFB","#C8E6C9","#F8BBD0","#FFF59D","#D1C4E9","#B2EBF2","#FFCCBC","#DCEDC8","#F0F4C3","#E1BEE7","#B3E5FC"];
+function radSvg(felder,r,fs){r=r||70;fs=fs||13;const n=felder.length,c=r+6,W=2*r+12;let s='<svg viewBox="0 -2 '+W+' '+(W+2)+'" width="'+W+'" height="'+W+'" style="font-family:Arial,sans-serif;width:210px;height:auto;max-width:100%">';
+  felder.forEach((f,k)=>{const a0=-Math.PI/2-Math.PI/n+2*Math.PI*k/n,a1=a0+2*Math.PI/n,P=a=>[c+r*Math.cos(a),c+r*Math.sin(a)];
+    const p0=P(a0),p1=P(a1),am=(a0+a1)/2,col=RF[f[0]]||f[0],hell=/^#F|^#D|^#B|^#C|^#E|FFD54F/i.test(col);
+    s+='<path d="M'+c+' '+c+' L'+p0[0].toFixed(1)+' '+p0[1].toFixed(1)+' A'+r+' '+r+' 0 0 1 '+p1[0].toFixed(1)+' '+p1[1].toFixed(1)+' Z" fill="'+col+'" stroke="#333" stroke-width="1.2"/>';
+    if(f[1]!=null&&f[1]!=="")s+='<text x="'+(c+r*.64*Math.cos(am)).toFixed(1)+'" y="'+(c+r*.64*Math.sin(am)+fs*.36).toFixed(1)+'" font-size="'+fs+'" font-weight="700" text-anchor="middle" fill="'+(hell?"#000":"#fff")+'">'+f[1]+'</text>';});
+  return s+'<circle cx="'+c+'" cy="'+c+'" r="4" fill="#333"/><path d="M'+(c-8)+' 0 L'+(c+8)+' 0 L'+c+' 15 Z" fill="#000"/></svg>';}
+const radZahlen=n=>radSvg(Array.from({length:n},(_,i)=>[PASTELL[i%12],i+1]),74,n>10?12:15);
+const radFarben=fs=>radSvg(fs.map(f=>[f,f]),74,12);
+/* Mengen */
+const menge=a=>a.length?"{"+a.join("; ")+"}":"{ }";
+const teile=s=>String(s).replace(/[{}]/g,"").split(/[;,]/).map(x=>x.trim().toLowerCase().replace(/\s+/g," ")).filter(Boolean);
+const gleicheMenge=(eingabe,soll)=>{const a=[...new Set(teile(eingabe))].sort(),b=soll.map(x=>String(x).toLowerCase()).sort();return a.length===b.length&&a.every((x,i)=>x===b[i]);};
+function mengeForm(q,svg,name,soll,ex,breite){return{q,svg,form:`<span class="mform">${name} = { <input class="fx" style="width:${breite||10}em" autocomplete="off" aria-label="Menge"> }</span><div class="mhilf">Ergebnisse mit Semikolon (;) trennen.</div>`,
+  check:v=>[gleicheMenge(v[0],soll)],loes:menge(soll),ex,kat:menge(soll)};}
+const OB=w=>`<b class="cO">${w}</b>`, GR_=w=>`<b class="cGr">${w}</b>`, BL_=w=>`<b class="cB">${w}</b>`;
+const EXP=[ /* [Text, Ergebnisse oder null, Anzahl] */
+  ["Eine Münze werfen",["Wappen","Zahl"],2],["Einen Würfel werfen",[1,2,3,4,5,6],6],["Eine Karte aus einem gemischten Stapel ziehen",null,0],
+  ["Beim Flaschendrehen zeigt die Flasche auf eine von 8 Personen",null,8],["Die Shuffle-Funktion wählt einen von 25 Songs",null,25],["Ein Los aus einer Lostrommel ziehen",null,0],
+  ["Ein Glücksrad drehen",null,0],["Im Handyspiel eine Lootbox öffnen",null,0],["Eine Pyramide mit den Zahlen 1 bis 4 werfen",[1,2,3,4],4]];
+const NICHT=["Der Wecker klingelt um 6:30 Uhr, wie eingestellt.","Ein Stein wird losgelassen. Fällt er nach unten?","Wasser wird auf 100 °C erhitzt. Kocht es?","Der Handy-Akku wird beim Zocken leerer.","Du drückst den Lichtschalter. Geht das Licht an?","Der Bus fährt nach Fahrplan um 7:12 Uhr ab.","Die Sonne geht morgens im Osten auf.","Du gibst 2 + 3 in den Taschenrechner ein. Was kommt heraus?"];
+const JA_ZE="ja, ein Zufallsexperiment", NEIN_ZE="nein, kein Zufallsexperiment";
+/* 1-1 Zufallsexperimente: 0★ erkennen · 1★ Anzahl der Ergebnisse · 2★ Ergebnisse als Menge, auch doppelte Felder */
+function g1a(lv){
+  if(lv===0){if(rnd(0,1)){const e=pick(EXP)[0];return Object.assign(mc(`Ist das ein Zufallsexperiment?<br><b>${e}</b>`,"",JA_ZE,[NEIN_ZE],`Es gibt mehrere mögliche Ergebnisse, man weiß vorher nicht, welches eintritt, und man kann es beliebig oft wiederholen.`),{kat:"ja"});}
+    const e=pick(NICHT);return Object.assign(mc(`Ist das ein Zufallsexperiment?<br><b>${e}</b>`,"",NEIN_ZE,[JA_ZE],`Das Ergebnis ist vorhersagbar. Also ist es kein Zufallsexperiment.`),{kat:"nein"});}
+  if(lv===1){const t=rnd(0,5);
+    if(t===0){const n=pick([10,12,15,20,24,30,40,50]);return num(`Ein Los aus einer Lostrommel mit den Losen 1 bis ${n} ziehen. Wie viele mögliche Ergebnisse gibt es?`,n,"",`Jede Losnummer ist ein Ergebnis: 1, 2, …, ${n}. Das sind ${n} Ergebnisse.`);}
+    if(t===1){const n=pick([5,6,8,10,12]);return num(`Ein Glücksrad mit ${n} Feldern wird gedreht. Wie viele mögliche Ergebnisse gibt es?`,n,"",`Jedes Feld hat eine andere Zahl, also gibt es ${n} Ergebnisse.`,radZahlen(n));}
+    if(t===2){const F=shuffle(["rot","blau","gelb","grün","lila"]).slice(0,rnd(2,4)),f=F.concat(Array.from({length:rnd(1,3)},()=>pick(F))),fs=shuffle(f);
+      return num(`Das Glücksrad wird gedreht. Wie viele verschiedene Ergebnisse gibt es?`,F.length,"",`Ergebnisse: ${F.join(", ")}. Jede Farbe zählt nur einmal, auch wenn sie mehrmals vorkommt.`,radFarben(fs));}
+    const e=pick(EXP.filter(x=>x[2]));return num(`${e[0]}. Wie viele mögliche Ergebnisse gibt es?`,e[2],"",e[1]?`Ergebnisse: ${e[1].join(", ")}. Das sind ${e[2]}.`:`Es gibt ${e[2]} Ergebnisse.`);}
+  const t=rnd(0,3);
+  if(t===0){const F=shuffle(["rot","blau","gelb","grün","lila"]).slice(0,rnd(2,3)),f=shuffle(F.concat(Array.from({length:rnd(2,3)},()=>pick(F))));
+    return mengeForm(`Gib alle Ergebnisse des Glücksrads an.`,radFarben(f),"Ω",F,`Jede Farbe nur einmal: Ω = ${menge(F)}.`,10);}
+  if(t===1){const zz=pick([[1,1,2,2,3,6],[1,2,2,3,3,3],[2,2,4,4,6,6],[1,1,1,5,5,6],[0,0,1,1,2,3]]),E=[...new Set(zz)];
+    return mengeForm(`Auf einem Würfel kleben die Zahlen ${zz.join(", ")}. Gib alle Ergebnisse an.`,"","Ω",E,`Jede Zahl nur einmal: Ω = ${menge(E)}.`,8);}
+  if(t===2){const n=pick([2,3]);const E=Array.from({length:n+1},(_,i)=>i);
+    return mengeForm(`Der Fuchs wirft ${n===2?"zwei Münzen":"drei Münzen"} und zählt, wie oft Wappen fällt. Gib alle Ergebnisse an.`,"","Ω",E,`Wappen kann ${E.join(", ")}-mal fallen: Ω = ${menge(E)}.`,8);}
+  const n=pick([4,5,6]);const E=Array.from({length:n},(_,i)=>i+1);
+  return mengeForm(`Eine Lostrommel enthält die Lose 1 bis ${n}. Gib die Ergebnismenge an.`,"","Ω",E,`Ω = ${menge(E)}.`,9);
+}
+/* Ereignis-Bausteine: Ω = 1 … n */
+const OM=[{n:6,w:"Augenzahl",ex:"Ein Würfel wird geworfen."},{n:8,w:"Zahl",ex:"Ein Glücksrad mit den Zahlen 1 bis 8 wird gedreht.",svg:1},{n:10,w:"Zahl",ex:"Ein Los mit einer Nummer von 1 bis 10 wird gezogen."},{n:12,w:"Zahl",ex:"Eine Karte mit einer Zahl von 1 bis 12 wird gezogen."}];
+function ereignis(o,ohneLeer){const n=o.n,w=o.w,k=rnd(2,n-2),L=[
+  {t:`gerade ${w}`,f:x=>x%2===0,g:`ungerade ${w}`},{t:`ungerade ${w}`,f:x=>x%2===1,g:`gerade ${w}`},
+  {t:`${w} größer als ${k}`,f:x=>x>k,g:`${w} höchstens ${k}`,falle:`${w} kleiner als ${k}`},
+  {t:`${w} kleiner als ${k}`,f:x=>x<k,g:`${w} mindestens ${k}`,falle:`${w} größer als ${k}`},
+  {t:`${w} mindestens ${k}`,f:x=>x>=k,g:`${w} höchstens ${k-1}`,falle:`${w} höchstens ${k}`},
+  {t:`${w} höchstens ${k}`,f:x=>x<=k,g:`${w} mindestens ${k+1}`,falle:`${w} mindestens ${k}`},
+  {t:`${w} durch 3 teilbar`,f:x=>x%3===0,g:`${w} nicht durch 3 teilbar`}];
+  const e=pick(L),O=Array.from({length:n},(_,i)=>i+1);e.A=O.filter(e.f);e.G=O.filter(x=>!e.f(x));e.O=O;return e;}
+const bild=o=>o.svg?radZahlen(o.n):"";
+/* 1-2 Ereignisse: 0★ gehört das Ergebnis dazu? · 1★ Ereignis als Menge · 2★ Menge in Worten, eingetretene Ereignisse */
+function g1b(lv){const o=pick(OM),e=ereignis(o);
+  if(lv===0){const x=rnd(1,o.n),ja=e.f(x);
+    return Object.assign(mc(`${o.ex} A := „${e.t}“<br>Das Ergebnis ist ${BL_(x)}. Gehört es zu A?`,bild(o),ja?"ja":"nein",[ja?"nein":"ja"],`A = ${menge(e.A)}. ${x} ${ja?"gehört":"gehört nicht"} zu A.`),{kat:ja?"ja":"nein"});}
+  if(lv===1)return mengeForm(`${o.ex} Gib das Ereignis als Menge an.<br>A := „${e.t}“`,bild(o),"A",e.A,`Ω = ${menge(e.O)} → A = ${menge(e.A)}`,Math.max(7,e.A.length*1.6));
+  if(rnd(0,1)){const andere=[];for(let i=0;i<40&&andere.length<5;i++){const z=ereignis(o);if(menge(z.A)!==menge(e.A)&&!andere.includes(z.t))andere.push(z.t);}
+    return Object.assign(mc(`${o.ex} Welche Beschreibung passt zu A = ${menge(e.A)}?`,bild(o),`„${e.t}“`,andere.map(t=>`„${t}“`),`A = ${menge(e.A)} sind genau die Ergebnisse mit „${e.t}“.`),{kat:e.t});}
+  let b;for(let i=0;i<40;i++){b=ereignis(o);if(b.t!==e.t)break;}
+  const x=rnd(1,o.n),ia=e.f(x),ib=b.f(x),r=ia&&ib?"A und B":ia?"nur A":ib?"nur B":"keins von beiden";
+  return Object.assign(mc(`${o.ex} A := „${e.t}“, B := „${b.t}“.<br>Das Ergebnis ist ${BL_(x)}. Welche Ereignisse sind eingetreten?`,bild(o),r,["A und B","nur A","nur B","keins von beiden"],`A = ${menge(e.A)}, B = ${menge(b.A)}. ${x} ${ia?"gehört":"gehört nicht"} zu A und ${ib?"gehört":"gehört nicht"} zu B.`),{kat:r});
+}
+/* 1-3 Gegenereignis: 0★ sicher/unmöglich/weder noch · 1★ Gegenereignis als Menge · 2★ Gegenereignis in Worten */
+function g1c(lv){const o=pick(OM);
+  if(lv===0){const n=o.n,w=o.w,t=rnd(0,2);let txt,r,ex;
+    if(t===0){txt=pick([`${w} kleiner als ${n+rnd(1,5)}`,`${w} größer als 0`,`${w} mindestens 1`,`${w} höchstens ${n}`]);r="sicher";ex=`Jedes Ergebnis von 1 bis ${n} gehört dazu. Das Ereignis tritt immer ein.`;}
+    else if(t===1){txt=pick([`${w} ${n+rnd(1,4)}`,`${w} 0`,`${w} größer als ${n}`,`${w} kleiner als 1`]);r="unmöglich";ex=`Kein Ergebnis von 1 bis ${n} gehört dazu. Das Ereignis tritt nie ein.`;}
+    else{const e=ereignis(o);txt=e.t;r="weder noch";ex=`Es gehören einige, aber nicht alle Ergebnisse dazu: ${menge(e.A)}.`;}
+    return Object.assign(mc(`${o.ex}<br>„${txt}“ ist …`,bild(o),r,["sicher","unmöglich","weder noch"],ex),{kat:r});}
+  const e=ereignis(o);
+  if(lv===1)return mengeForm(`${o.ex} A := „${e.t}“ → A = ${menge(e.A)}<br>Gib das Gegenereignis an.`,bild(o),"Ā",e.G,`Ā enthält alle Ergebnisse, die nicht zu A gehören: Ā = ${menge(e.G)}`,Math.max(7,e.G.length*1.6));
+  const falsch=[e.falle,e.t,`${o.w} ${pick(e.A)}`].filter(Boolean);
+  if(o.n===6&&rnd(0,2)===0){const M=pick([["Wappen","Zahl","Kopf"],["Gewinn","Niete","Hauptgewinn"],["Treffer","kein Treffer","Tor"]]);
+    return Object.assign(mc(`A := „${M[0]}“. Wie heißt das Gegenereignis Ā?`,"",`„${M[1]}“`,[`„${M[2]}“`,`„${M[0]}“`],`Ā tritt genau dann ein, wenn A nicht eintritt: „${M[1]}“.`),{kat:M[1]});}
+  return Object.assign(mc(`${o.ex} A := „${e.t}“. Wie heißt das Gegenereignis Ā?`,bild(o),`„${e.g}“`,falsch.map(t=>`„${t}“`),`A = ${menge(e.A)} → Ā = ${menge(e.G)}, also Ā := „${e.g}“.`),{kat:e.g});
+}
+
+const MASTER=[]; /* Inhalt des Master-Levels wird später festgelegt */
+const masterSichtbar=()=>MASTER.length>0&&(S.lehrer||stars("m")>=3);
+const mfertig=id=>!!S.mcredit[id];
+function masterOffen(sp){if(S.lehrer)return true;if(stars("m")<3)return false;const i=MASTER.indexOf(sp);return MASTER.slice(0,i).every(t=>mfertig(t.id));}
+const CREDIT_KL=`<svg viewBox="0 0 300 300"><use href="#credit"/></svg>`;
+function masterHTML(){
+  if(!masterSichtbar())return `<section class="lv master zu"><div class="badge">🔒</div><div class="lvkopf"><div><div class="tag">VIP-LOUNGE</div><h2>Master-Level</h2></div><div class="klein">erscheint, wenn der Endgegner 3 Sterne hat</div></div></section>`;
+  const n=MASTER.length,hat=MASTER.filter(t=>mfertig(t.id)).length;let reihe0=0;for(const t of MASTER){if(mfertig(t.id))reihe0++;else break;}
+  const fill=Math.min(reihe0,n-1)/(n-1)*100;
+  let h=`<section class="lv master aktiv"><div class="badge">💎</div><div class="lvkopf"><div><div class="tag">VIP-LOUNGE</div><h2>Master-Level</h2><div class="klein">Knifflige Aufgaben · je Spiel eine Runde mit 5 Aufgaben · geschafft = 1 Credit</div></div>
+    <div class="zahl">${CREDIT_KL.replace("<svg","<svg style=\"width:24px;height:24px\"")} ${hat} von ${n} Credits</div></div><div class="bahn"><div class="linie"><i style="width:${fill}%"></i></div>`;
+  for(const s of MASTER){const o=masterOffen(s),f=mfertig(s.id),cls=!o?"zu":f?"fertig":"jetzt";
+    h+=`<div class="node ${cls}"><button class="kreis" data-play="${s.id}" ${o?"":"disabled"} aria-label="${s.name}${o?"":" (gesperrt)"}">${o?s.nr:"🔒"}</button><b>${s.name}</b>
+      ${cls==="jetzt"?`<button class="btn" data-play="${s.id}">▶ Spielen</button>`:f?`<div class="mcred" title="Credit verdient">${CREDIT_KL} ✓</div>`:""}</div>`;}
+  return h+`</div></section>`;
+}
+function masterEnde(){
+  const rot=R.res.filter(x=>x===false).length,gelb=R.res.filter(x=>x==="gelb").length,geschafft=rot===0&&gelb<=2;
+  const vorher=MASTER.filter(masterOffen).length,alleVorher=MASTER.every(t=>mfertig(t.id));
+  let neu=false;
+  if(geschafft&&!mfertig(R.id)){S.mcredit[R.id]=true;S.muenzen++;neu=true;save();}
+  const zt=gelb?` und ${gelb} ${gelb===1?"Zweitversuch":"Zweitversuchen"}`:"";
+  const txt=geschafft?(neu?`Master-Runde geschafft${gelb?" mit "+gelb+" "+(gelb===1?"Zweitversuch":"Zweitversuchen"):" – fehlerfrei"}! Du bekommst einen Credit.`:`Geschafft! Den Credit für dieses Master-Spiel hast du schon verdient.`):
+    `Diesmal nicht: ${rot} ${rot===1?"Fehler":"Fehler"}${zt}. Für den Credit brauchst du 0 Fehler und höchstens 2 Zweitversuche. Versuch es gleich noch einmal!`;
+  const neuSpiel=MASTER.filter(masterOffen).length>vorher,alle=!alleVorher&&MASTER.every(t=>mfertig(t.id));
+  const banner=alle?`<div class="banner">💎 Du hast alle Master-Spiele geschafft – echter Master!</div>`:neuSpiel?`<div class="banner">🔓 Ein neues Master-Spiel ist freigeschaltet!</div>`:"";
+  app.innerHTML=kopf()+`<section class="card ende"><div class="mgross" style="${mfertig(R.id)?"":"opacity:.25;filter:grayscale(1)"}">${CREDIT_KL}</div><p class="frage">${txt}</p>${banner}
+    <div class="row"><button class="btn" id="noch">Noch eine Runde ▶</button><button class="btn hell" id="heim" style="color:#1b2559;background:#eef0f7;box-shadow:0 5px 0 #b9c0dc">Zur Übersicht</button></div></section>`;
+  document.getElementById("abbr").addEventListener("click",home);
+  document.getElementById("noch").addEventListener("click",()=>start(R.id));
+  document.getElementById("heim").addEventListener("click",home);
+  mzahl.textContent=S.muenzen-(neu?1:0);
+  if(neu)muenzFlug(()=>{mzahl.textContent=S.muenzen;muenzer.classList.add("puls");setTimeout(()=>muenzer.classList.remove("puls"),450);});
+}
+
+const BOSS={id:"m",name:"Endgegner",gen:lv=>{const t=pick(ALLE);return t.gen(Math.min(2,1+lv));}};
+
+/* ================= Ansichten ================= */
+const app=document.getElementById("app"), zahlEl=document.getElementById("zahl"), zaehler=document.getElementById("zaehler"), mzahl=document.getElementById("mzahl"), muenzer=document.getElementById("muenzer");
+const STERN=(voll,g=1.2)=>voll?`<svg><use href="#st" fill="url(#gold)" stroke="#b86e00" stroke-width="${g}"/></svg>`:`<svg><use href="#st" fill="rgba(255,255,255,.12)" stroke="rgba(255,255,255,.5)" stroke-width="${g}"/></svg>`;
+const STERN_KARTE=voll=>voll?`<svg><use href="#st" fill="url(#gold)" stroke="#b86e00" stroke-width="1"/></svg>`:`<svg><use href="#st" fill="#eef0f7" stroke="#b9c0dc" stroke-width="1"/></svg>`;
+const reihe=(n,f=STERN)=>[0,1,2].map(i=>f(i<n)).join("");
+const ruhig=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+(function himmel(){const h=document.getElementById("himmel");let x="",seed=11;const r=()=>(seed=(seed*9301+49297)%233280)/233280;
+  /* Lichterketten oben, Riesenrad unten rechts – leise im Hintergrund */
+  const F=["#ffd54a","#ff6fae","#7fe3ff","#ffffff","#ffa24a"];
+  for(let b=0;b<3;b++){let d="";const y0=10+b*7;for(let i=0;i<=20;i++){const px=i*5,py=y0+6*Math.sin(i/20*Math.PI*2+b);d+=(i?" L":"M")+px+" "+py.toFixed(1);
+      x+=`<circle cx="${px}%" cy="${py.toFixed(1)}%" r="4" fill="${F[(i+b)%5]}" opacity="${(0.10+r()*0.10).toFixed(2)}"/>`;}}
+  x+=`<svg x="72%" y="58%" width="28%" height="42%" viewBox="0 0 200 200" preserveAspectRatio="xMidYMax meet" opacity=".14"><g fill="none" stroke="#ffd9a0" stroke-width="3"><circle cx="100" cy="95" r="80"/><circle cx="100" cy="95" r="10"/>`+
+     Array.from({length:12},(_,k)=>{const a=k*Math.PI/6;return `<line x1="100" y1="95" x2="${(100+80*Math.cos(a)).toFixed(1)}" y2="${(95+80*Math.sin(a)).toFixed(1)}"/><circle cx="${(100+80*Math.cos(a)).toFixed(1)}" cy="${(95+80*Math.sin(a)).toFixed(1)}" r="6" fill="#ffd9a0"/>`;}).join("")+
+     `<path d="M100 95 L60 200 M100 95 L140 200"/></g></svg>`;
+  h.innerHTML=x;})();
+
+let lehrerMsg="";
+function home(){
+  zahlEl.textContent=summe();mzahl.textContent=S.muenzen;
+  let h=`<p class="sub">Schaffe eine Runde mit ${RUNDE} Aufgaben und höchstens ${FEHLER_ERLAUBT} Fehlern, dann bekommst du einen Stern. Ist deine erste Antwort falsch, hast du noch einen zweiten Versuch. Jeder Stern macht das Spiel schwerer. Der erste Stern öffnet das nächste Spiel. Hast du schon drei Sterne, gibt es Bonussterne, und ${BONUS_PRO_MUENZE} Bonussterne werden zu einem Credit. Wer den Endgegner mit drei Sternen besiegt, kommt ins Master-Level: Jedes Master-Spiel bringt einmal einen Credit.</p><div class="levels">`;
+  for(const L of LEVELS){
+    if(!L.spiele){h+=`<section class="lv zu"><div class="badge">🔒</div><div class="lvkopf"><div><div class="tag">LEVEL ${L.nr}</div><h2>${L.name}</h2></div><div class="klein">${L.info||""}</div></div></section>`;continue;}
+    const n=L.spiele.length, max=n*3, hat=L.spiele.reduce((a,s)=>a+stars(s.id),0);
+    let fertig=0;for(const s of L.spiele){if(stars(s.id)>=1)fertig++;else break;}
+    const fill=n>1?Math.min(fertig,n-1)/(n-1)*100:0;
+    h+=`<section class="lv ${L.spiele.some(offen)?"aktiv":"zu"}"><div class="badge">${L.nr}</div><div class="lvkopf"><div><div class="tag">LEVEL ${L.nr}</div><h2>${L.name}</h2></div>
+      <div class="zahl">${STERN(true)} ${hat} von ${max} Sternen</div></div><div class="bahn"><div class="linie" style="right:${(4-Math.min(4,n))*25+12.5}%"><i style="width:${fill}%"></i></div>`;
+    for(const s of L.spiele){const o=offen(s), st=stars(s.id), cls=!o?"zu":st>=1?"fertig":"jetzt";
+      h+=`<div class="node ${cls}"><button class="kreis" data-play="${s.id}" ${o?"":"disabled"} aria-label="${s.name}${o?"":" (gesperrt)"}">${o?s.nr:"🔒"}</button><b>${s.name}</b>
+        ${cls==="jetzt"?`<button class="btn" data-play="${s.id}">▶ Spielen</button>`:`<div class="sterne">${reihe(st)}</div>`}${(S.bonus[s.id]||0)?`<span class="bonus" title="Bonussterne">+${S.bonus[s.id]} Bonus</span>`:""}</div>`;}
+    h+=`</div></section>`;
+  }
+  const bo=bossOffen();
+  h+=`<section class="lv boss${bo?" aktiv":" zu"}"><div class="badge">${bo?"⚔":"🔒"}</div><div class="lvkopf"><div><div class="tag">FINALE</div><h2>Endgegner</h2><div class="klein">Aufgaben aus allen Leveln</div></div>
+    ${bo?`<div class="zahl">${STERN(true)} ${stars("m")} von 3 Sternen</div>`:`<div class="klein">erscheint, wenn jedes Spiel in allen Leveln mindestens einen Stern hat</div>`}</div>
+    ${bo?`<div class="bossrow"><div class="sterne">${reihe(stars("m"))}</div>${(S.bonus.m||0)?`<span class="bonus">+${S.bonus.m} Bonus</span>`:""}<button class="btn gold" data-play="m">⚔ Kämpfen</button></div>`:""}</section>`+masterHTML()+`</div>`;
+  h+=`<details${lehrerMsg?" open":""}><summary>Für die Lehrkraft</summary><div class="lehrer">
+    <input type="text" id="code" placeholder="Lehrer-Code" autocomplete="off" aria-label="Lehrer-Code">
+    <button class="btn hell" id="codeBtn">Alle Spiele freischalten</button>
+    ${S.lehrer?`<button class="btn hell" id="sperr">Wieder sperren</button>`:""}
+    <span id="resetBox"><button class="btn hell" id="reset">Fortschritt löschen</button></span>
+    <span class="msg">${lehrerMsg}</span></div></details>`;
+  app.innerHTML=h;
+  app.querySelectorAll("[data-play]").forEach(b=>b.addEventListener("click",()=>start(b.dataset.play)));
+  document.getElementById("codeBtn").addEventListener("click",()=>{
+    const v=document.getElementById("code").value.trim().toUpperCase();
+    if(codeHash(v)===CODE_H){S.lehrer=true;save();lehrerMsg="Alle Spiele sind freigeschaltet.";}else lehrerMsg="Der Code stimmt nicht.";home();});
+  const sp=document.getElementById("sperr");if(sp)sp.addEventListener("click",()=>{S.lehrer=false;save();lehrerMsg="Die Spiele sind wieder gesperrt. Die Sterne bleiben erhalten.";home();});
+  document.getElementById("reset").addEventListener("click",()=>{
+    document.getElementById("resetBox").innerHTML=`<span class="msg">Wirklich alles löschen?</span> <button class="btn hell" id="resJa">Ja</button> <button class="btn hell" id="resNein">Nein</button>`;
+    document.getElementById("resJa").addEventListener("click",()=>{S={stars:{},bonus:{},topf:0,muenzen:0,mcredit:{},lehrer:false};save();lehrerMsg="Der Fortschritt wurde gelöscht.";home();});
+    document.getElementById("resNein").addEventListener("click",home);});
+  window.scrollTo({top:0});
+}
+
+let R=null, letzte="";
+const schluessel=a=>a.q+"|"+(a.svg||"")+"|"+(a.opts?a.opts.slice().sort().join("/"):a.form?a.loes:a.num);
+function start(id){
+  zahlEl.textContent=summe();
+  const ma=MASTER.find(t=>t.id===id);
+  const spiel=id==="m"?BOSS:ma||ALLE.find(t=>t.id===id);
+  const lv=ma?0:Math.min(2,stars(id));
+  R={spiel,id,lv,n:spiel.runde||RUNDE,i:0,res:[],aufgaben:[],master:!!ma};
+  const seen=new Set();let versuche=0,grenz=0;
+  const kat=a=>a.kat||(a.opts?a.opts[a.ans]:a.q);
+  while(R.aufgaben.length<R.n){
+    const a=spiel.gen(lv,R.aufgaben.length), k=schluessel(a), n=R.aufgaben.length, vorher=n?schluessel(R.aufgaben[n-1]):letzte;
+    versuche++;
+    if(k===vorher)continue;                                   /* nie zweimal dieselbe Aufgabe hintereinander */
+    if(versuche<2000){
+      if(seen.has(k))continue;                                /* keine Wiederholung in der Runde */
+      if(n>=2&&kat(R.aufgaben[n-1])===kat(a)&&kat(R.aufgaben[n-2])===kat(a))continue; /* höchstens 2x dieselbe Lösung hintereinander */
+      if(a.grenz&&grenz>=2)continue;                          /* Grenzwerte (89°, 181° …) höchstens zweimal */
+    }
+    if(a.grenz)grenz++;
+    seen.add(k);R.aufgaben.push(a);
+  }
+  letzte=schluessel(R.aufgaben[R.n-1]);
+  show();
+}
+const punkte=()=>`<div class="dots" aria-label="Fortschritt">${R.aufgaben.map((_,i)=>`<span class="dot ${R.res[i]===true?"ok":R.res[i]==="gelb"?"gelb":R.res[i]===false?"err":i===R.i?"now":""}"></span>`).join("")}</div>`;
+const fehlerAnzeige=()=>{const f=R.res.filter(x=>x===false).length;if(R.master){const z=R.res.filter(x=>x==="gelb").length;return `<span id="fehlz" class="fehlz${f>0||z>2?" zuviel":""}">Fehler: ${f} (erlaubt: 0) · Zweitversuche: ${z} (erlaubt: 2)</span>`;}return `<span id="fehlz" class="fehlz${f>erlaubt(R.n)?" zuviel":""}">Fehler: ${f} (erlaubt: ${erlaubt(R.n)})</span>`;};
+function kopf(){
+  const name=R.id==="m"?"Endgegner":R.master?`Master ${R.spiel.nr}: ${R.spiel.name}`:`Spiel ${R.spiel.nr}: ${R.spiel.name}`;
+  return `<div class="bar"><span class="titel">${name}<small>${R.master?"💎 Master-Level":"Schwierigkeit "+"★".repeat(R.lv+1)}</small></span>${fehlerAnzeige()}<button class="btn hell" id="abbr">Zur Übersicht</button></div>${punkte()}`;
+}
+function show(){
+  const a=R.aufgaben[R.i];R.versuch=0;
+  const T=x=>HTML?x:esc(x), EINH=a.unit!=null?a.unit:STD_EINHEIT;
+  let h=kopf()+`<section class="card"><p class="frage">${T(a.q)}</p>${a.svg||a.live?`<div class="fig" id="fig">${a.live?a.live(null):a.svg}</div>`:""}`;
+  if(a.opts)h+=`<div class="opts">${a.opts.map((o,i)=>`<button data-o="${i}">${T(o)}</button>`).join("")}</div>`;
+  else if(a.form)h+=`<div class="form">${a.form}<div><button class="btn" type="button" id="pruefBtn">Prüfen</button></div></div>`;
+  else h+=`<div class="num" id="numForm"><label for="ein">${a.label||"Antwort:"}</label><input type="text" id="ein" inputmode="decimal" autocomplete="off"> <span class="einheit">${EINH}</span><button class="btn" type="button" id="pruefBtn">Prüfen</button></div>`;
+  h+=`<div id="fb"></div></section>`;
+  app.innerHTML=h;
+  document.getElementById("abbr").addEventListener("click",home);
+  const hinweis=(extra)=>{document.getElementById("fb").innerHTML=`<div class="fb hinweis">Prüfe noch einmal! <span>Du hast noch einen zweiten Versuch.${extra?" "+extra:""}</span></div>`;};
+  if(a.opts)app.querySelectorAll("[data-o]").forEach(b=>b.addEventListener("click",()=>{
+    const k=+b.dataset.o;
+    if(k!==a.ans&&R.versuch===0){R.versuch=1;b.classList.add("gelb");b.disabled=true;hinweis();return;}
+    app.querySelectorAll("[data-o]").forEach(x=>{x.disabled=true;x.classList.remove("gelb");if(+x.dataset.o===a.ans)x.classList.add("richtig");});
+    if(k!==a.ans)b.classList.add("falsch");feedback(k===a.ans,a);}));
+  else if(a.form){const ins=[...app.querySelectorAll(".fx")], btnP=document.getElementById("pruefBtn");ins[0].focus();
+    ins.forEach(x=>x.addEventListener("input",()=>x.classList.remove("gelb")));
+    const pruef=()=>{const v=ins.map(x=>x.value);
+      if(v.some(x=>!x.trim())){document.getElementById("fb").innerHTML=`<div class="fb hinweis">Fülle zuerst alle Felder aus.</div>`;return;}
+      const r=a.check(v), ok=r.every(Boolean);
+      if(!ok&&R.versuch===0){R.versuch=1;ins.forEach((x,k)=>x.classList.toggle("gelb",!r[k]));hinweis(a.tipp?a.tipp(v,r):"");return;}
+      ins.forEach((x,k)=>{x.disabled=true;x.classList.remove("gelb");x.classList.add(r[k]?"gut":"schlecht");});btnP.disabled=true;feedback(ok,a);};
+    btnP.addEventListener("click",pruef);ins.forEach(x=>x.addEventListener("keydown",ev=>{if(ev.key==="Enter"){ev.preventDefault();pruef();}}));}
+  else{const inp=document.getElementById("ein");inp.focus();
+    inp.addEventListener("input",()=>{inp.classList.remove("gelb");if(a.live)document.getElementById("fig").innerHTML=a.live(zahl(inp.value));});
+    const btnP=document.getElementById("pruefBtn");const pruef=()=>{
+      const v=zahl(inp.value);if(isNaN(v))return;
+      const ok=Math.abs(v-a.num)<(a.tol||0)+1e-9;
+      if(!ok&&R.versuch===0){R.versuch=1;inp.classList.add("gelb");hinweis(a.tipp?a.tipp(v):"");inp.select();return;}
+      inp.classList.remove("gelb");inp.disabled=true;btnP.disabled=true;feedback(ok,a);};
+    btnP.addEventListener("click",pruef);inp.addEventListener("keydown",ev=>{if(ev.key==="Enter"){ev.preventDefault();pruef();}});}
+}
+function feedback(ok,a){
+  R.res[R.i]=ok?(R.versuch?"gelb":true):false;const EINH=a.unit!=null?a.unit:STD_EINHEIT;
+  document.getElementById("fb").innerHTML=`<div class="fb ${ok?"ok":"err"}">${ok?(R.versuch?"Richtig – im zweiten Versuch!":"Richtig!"):"Leider falsch."+(a.loes?` Richtig ist: ${a.loes}`:a.num!=null?` Richtig ist ${dez(a.num)}${EINH?(EINH==="°"?"":" ")+EINH:""}.`:"")}<span class="ex">${HTML?a.ex:esc(a.ex)}</span></div>
+    <div class="row" style="margin-top:12px"><button class="btn" id="weiter">${R.i<R.n-1?"Weiter ▶":"Zum Ergebnis ▶"}</button></div>`;
+  app.querySelector(".dots").outerHTML=punkte();
+  const fz=document.getElementById("fehlz");if(fz)fz.outerHTML=fehlerAnzeige();
+  const w=document.getElementById("weiter");w.focus();
+  w.addEventListener("click",()=>{R.i++;R.i<R.n?show():ende();});
+}
+function geschafftText(){const f=R.res.filter(x=>x===false).length,z=R.res.filter(x=>x==="gelb").length;
+  const zt=z?`${z} ${z===1?"Zweitversuch":"Zweitversuchen"}`:"";
+  if(!f&&!z)return "Fehlerfrei!";
+  if(!f)return `Geschafft ohne Fehler mit ${zt}!`;
+  return `Geschafft mit ${f} ${f===1?"Fehler":"Fehlern"}${z?" und "+zt:""}!`;}
+function ende(){
+  if(R.master)return masterEnde();
+  const richtig=R.res.filter(x=>x).length, fehler=R.n-richtig, geschafft=fehler<=erlaubt(R.n);
+  const vorherOffen=ALLE.filter(offen).length, bossVorher=bossOffen(), masterVorher=masterSichtbar(), alt=summe();
+  let neuStern=false,bonus=false,neueMuenze=false;
+  if(geschafft&&stars(R.id)<3){S.stars[R.id]=stars(R.id)+1;neuStern=true;save();}
+  else if(geschafft){S.bonus[R.id]=(S.bonus[R.id]||0)+1;S.topf++;bonus=true;
+    if(S.topf>=BONUS_PRO_MUENZE){S.topf-=BONUS_PRO_MUENZE;S.muenzen++;neueMuenze=true;}save();}
+  const neuSpiel=ALLE.filter(offen).length>vorherOffen, neuBoss=!bossVorher&&bossOffen();
+  let txt;
+  if(geschafft)txt=neuStern?(geschafftText()+" Du bekommst einen Stern."):(neueMuenze?"Bonusstern! Fünf Bonussterne sind voll: Du bekommst einen Credit!":"Bonusstern! Sammle weiter für den nächsten Credit.");
+  else txt=`${richtig} von ${R.n} richtig. Mit höchstens ${erlaubt(R.n)===1?"einem Fehler":erlaubt(R.n)+" Fehlern"} bekommst du einen Stern. Versuch es gleich noch einmal!`;
+  const neuMaster=!masterVorher&&masterSichtbar();
+  const banner=neuMaster?`<div class="banner">💎 Das Master-Level ist freigeschaltet!</div>`:neuBoss?`<div class="banner">⚔ Der Endgegner ist erschienen!</div>`:neuSpiel?`<div class="banner">🔓 Ein neues Spiel ist freigeschaltet!</div>`:"";
+  const s=stars(R.id), zeigt=neuStern?s-1:s;
+  app.innerHTML=kopf()+`<section class="card ende"><div class="gross" id="gross">${reihe(zeigt,STERN_KARTE)}</div><p class="frage">${txt}</p>${bonus?`<div class="topf" aria-label="Bonussterne bis zum nächsten Credit">${neueMuenze?"":Array.from({length:BONUS_PRO_MUENZE},(_,i)=>`<i class="${i<S.topf?"voll":""}"></i>`).join("")} <svg viewBox="0 0 300 300"><use href="#credit"/></svg></div>`:""}${banner}
+    <div class="row"><button class="btn" id="noch">${neuStern&&s<3?"Nächste Runde (schwerer) ▶":"Noch eine Runde ▶"}</button><button class="btn hell" id="heim" style="color:#1b2559;background:#eef0f7;box-shadow:0 5px 0 #b9c0dc">Zur Übersicht</button></div></section>`;
+  document.getElementById("abbr").addEventListener("click",home);
+  document.getElementById("noch").addEventListener("click",()=>start(R.id));
+  document.getElementById("heim").addEventListener("click",home);
+  zahlEl.textContent=alt;mzahl.textContent=S.muenzen-(neueMuenze?1:0);
+  if(neueMuenze)muenzFlug(()=>{mzahl.textContent=S.muenzen;muenzer.classList.add("puls");setTimeout(()=>muenzer.classList.remove("puls"),450);});
+  if(neuStern)sternFlug(()=>{const gr=document.getElementById("gross");if(gr)gr.innerHTML=reihe(s,STERN_KARTE);zahlEl.textContent=summe();
+    zaehler.classList.add("puls");setTimeout(()=>zaehler.classList.remove("puls"),450);});
+}
+function muenzFlug(fertig){
+  if(ruhig||!document.body.animate){fertig();return;}
+  const box=document.createElement("div");box.className="mflug";box.innerHTML=`<svg viewBox="0 0 300 300"><use href="#credit"/></svg>`;document.body.appendChild(box);
+  const coin=box.firstChild;
+  for(let i=0;i<22;i++){const g=document.createElement("div");g.className="glitzer";g.style.left="50%";g.style.top="45%";document.body.appendChild(g);
+    const w=i/22*Math.PI*2, d=130+Math.random()*110;
+    g.animate([{transform:"translate(-50%,-50%) scale(1)",opacity:1},{transform:`translate(calc(-50% + ${Math.cos(w)*d}px),calc(-50% + ${Math.sin(w)*d}px)) scale(.2)`,opacity:0}],{duration:1000,delay:300,easing:"cubic-bezier(.2,.7,.3,1)"}).onfinish=()=>g.remove();}
+  box.animate([{transform:"translateY(-60vh) scale(.4)"},{transform:"translateY(0) scale(1.15)",offset:.75},{transform:"translateY(0) scale(1)"}],{duration:700,easing:"cubic-bezier(.3,1.4,.5,1)",fill:"forwards"});
+  coin.animate([{transform:"rotateY(0deg)"},{transform:"rotateY(1080deg)"}],{duration:1700,easing:"cubic-bezier(.2,.6,.3,1)",fill:"forwards"}).onfinish=()=>setTimeout(()=>{
+    const z=muenzer.getBoundingClientRect(), b=box.getBoundingClientRect();
+    const dx=z.left+z.width*0.2-(b.left+b.width/2), dy=z.top+z.height/2-(b.top+b.height/2);
+    box.animate([{transform:"translate(0,0) scale(1)"},{transform:`translate(${dx}px,${dy}px) scale(.15)`}],{duration:850,easing:"cubic-bezier(.5,0,.2,1)",fill:"forwards"}).onfinish=()=>{box.remove();fertig();};
+  },250);
+}
+function sternFlug(fertig){
+  if(ruhig||!document.body.animate){fertig();return;}
+  const st=document.createElementNS("http://www.w3.org/2000/svg","svg");st.setAttribute("class","flug");st.setAttribute("viewBox","0 0 24 24");
+  st.innerHTML=`<use href="#st" fill="url(#gold)" stroke="#fff6c8" stroke-width=".6"/>`;document.body.appendChild(st);
+  for(let i=0;i<18;i++){const g=document.createElement("div");g.className="glitzer";g.style.left="50%";g.style.top="45%";document.body.appendChild(g);
+    const w=i/18*Math.PI*2, d=120+Math.random()*90;
+    g.animate([{transform:"translate(-50%,-50%) scale(1)",opacity:1},{transform:`translate(calc(-50% + ${Math.cos(w)*d}px),calc(-50% + ${Math.sin(w)*d}px)) scale(.2)`,opacity:0}],{duration:900,delay:250,easing:"cubic-bezier(.2,.7,.3,1)"}).onfinish=()=>g.remove();}
+  const a1=st.animate([{transform:"scale(0) rotate(-180deg)",opacity:0},{transform:"scale(1.35) rotate(20deg)",opacity:1,offset:.6},{transform:"scale(1) rotate(0deg)",opacity:1}],{duration:800,easing:"ease-out",fill:"forwards"});
+  a1.onfinish=()=>setTimeout(()=>{
+    const z=zaehler.getBoundingClientRect(), s=st.getBoundingClientRect();
+    const dx=z.left+z.width*0.18-(s.left+s.width/2), dy=z.top+z.height/2-(s.top+s.height/2);
+    st.animate([{transform:"translate(0,0) scale(1) rotate(0deg)"},{transform:`translate(${dx}px,${dy}px) scale(.18) rotate(360deg)`}],{duration:850,easing:"cubic-bezier(.5,0,.2,1)",fill:"forwards"}).onfinish=()=>{st.remove();fertig();};
+  },350);
+}
+home();
+})();
+</script>
+
+<script>document.addEventListener("input",e=>{const i=e.target;if(i&&i.tagName==="INPUT"&&i.type!=="range"&&i.value.includes("*")){const p=i.selectionStart;i.value=i.value.replace(/\*/g,"·");try{i.setSelectionRange(p,p)}catch(x){}}});</script>
+</body></html>
