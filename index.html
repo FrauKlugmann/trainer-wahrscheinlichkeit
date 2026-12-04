@@ -198,7 +198,11 @@ const LEVELS=[
   {nr:3,name:"Laplace-Wahrscheinlichkeiten",spiele:[
     {id:"3a",nr:"3-1",name:"Laplace oder nicht?",gen:g3a},
     {id:"3b",nr:"3-2",name:"P berechnen",gen:g3b},
-    {id:"3c",nr:"3-3",name:"Gegenereignis & Sachaufgaben",gen:g3c}]},{nr:4,name:"kommt bald"},{nr:5,name:"kommt bald"}];
+    {id:"3c",nr:"3-3",name:"Gegenereignis & Sachaufgaben",gen:g3c}]},
+  {nr:4,name:"Zweistufige Zufallsexperimente",spiele:[
+    {id:"4a",nr:"4-1",name:"Ergebnisse auflisten",gen:g4a},
+    {id:"4b",nr:"4-2",name:"Ereignisse als Menge",gen:g4b},
+    {id:"4c",nr:"4-3",name:"P durch Abzählen",gen:g4c}]},{nr:5,name:"kommt bald"}];
 const ALLE_LEVEL_DA=false; /* auf true setzen, wenn alle Level gebaut sind */
 const ALLE=LEVELS.flatMap(l=>l.spiele||[]);
 const BONUS_PRO_MUENZE=5, HTML=true, STD_EINHEIT="";
@@ -551,6 +555,87 @@ function g3c(lv,i){const t=typ(i,3);
   if(a){const E=pick([20,25,50,100]);return Object.assign(num(`Wie oft musst du ungefähr würfeln, um ${E} Sechsen zu erwarten?`,E*6,"",`P(6) = ${fr(1,6)} → ${E} · 6 = ${E*6} Würfe. Probe: ${fr(1,6)} · ${E*6} = ${E}`),{kat:"x"+E});}
   const L=pick([2,3,4,5]);
   return Object.assign(num(`Eine Lootbox enthält eines von 50 gleich wahrscheinlichen Items, 2 davon sind legendär. Wie viele Lootboxen musst du ungefähr öffnen, um ${L} legendäre Items zu erwarten?`,L*25,"",`P(legendär) = ${fr(2,50)} = ${fr(1,25)} → ${L} · 25 = ${L*25} Lootboxen`),{kat:"y"+L});}
+
+
+/* ================= Level 4: Zweistufige Zufallsexperimente ================= */
+/* Paare werden als (a|b) geschrieben; Eingabe: Klammern, Groß/Klein und Leerzeichen egal, Trennzeichen ; */
+const PR=(a,b)=>`(${a}|${b})`;
+const pTeile=s=>String(s).replace(/[{}()\s]/g,"").toLowerCase().split(";").filter(Boolean);
+const gleichePaare=(e,soll)=>{const a=[...new Set(pTeile(e))].sort(),b=soll.map(x=>String(x).replace(/[()\s]/g,"").toLowerCase()).sort();return a.length===b.length&&a.every((x,i)=>x===b[i]);};
+function paarForm(q,svg,name,soll,ex,breite){return{q,svg,form:`<span class="mform">${name} = { <input class="fx" style="width:${breite||12}em" autocomplete="off" aria-label="Menge aus Paaren"> }</span><div class="mhilf">Paare so schreiben: (W|Z) – mit Semikolon (;) trennen.</div>`,
+  check:v=>[gleichePaare(v[0],soll)],loes:"{"+soll.join("; ")+"}",ex,kat:name+soll.join("")};}
+/* 6x6-Tafel als Bild (rot = 1. Würfel, blau = 2. Würfel) */
+function tafelSvg(mark){mark=mark||[];const z=30,o=26;let s=`<svg viewBox="0 0 ${o+6*z+4} ${o+6*z+4}" width="230" style="max-width:100%;font-family:Arial,sans-serif">`;
+  for(let k=1;k<=6;k++){s+=`<rect x="${o+(k-1)*z+1}" y="1" width="${z-2}" height="${o-4}" rx="3" fill="#1565C0"/><text x="${o+(k-.5)*z}" y="${o-9}" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">${k}</text>`;
+    s+=`<rect x="1" y="${o+(k-1)*z+1}" width="${o-4}" height="${z-2}" rx="3" fill="#D32F2F"/><text x="${(o-2)/2}" y="${o+(k-.5)*z+5}" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">${k}</text>`;}
+  for(let r=1;r<=6;r++)for(let b=1;b<=6;b++){const m=mark.includes(r+"|"+b);
+    s+=`<rect x="${o+(b-1)*z+1}" y="${o+(r-1)*z+1}" width="${z-2}" height="${z-2}" rx="3" fill="${m?"#C2410C":"#fff"}" stroke="#1565C0"/><text x="${o+(b-.5)*z}" y="${o+(r-.5)*z+4}" font-size="10.5" font-weight="bold" text-anchor="middle" fill="${m?"#fff":"#333"}">${r}|${b}</text>`;}
+  return s+'</svg>';}
+/* Experimente nach Schwierigkeit: e1 = Ergebnisse 1. Stufe, e2 = 2. Stufe */
+const MZ=["W","Z"],W6S=[1,2,3,4,5,6],R3=["r","b","g"],R2=["r","b"],R4=["r","b","g","l"],R5=[1,2,3,4,5];
+const EXP={
+  mm:{t:"Zwei Münzen werden geworfen (W = Wappen, Z = Zahl).",e1:MZ,e2:MZ},
+  rr2:{t:"Ein Glücksrad mit einem roten (r) und einem blauen (b) Feld wird zweimal gedreht.",e1:R2,e2:R2},
+  mr3:{t:"Eine Münze (W, Z) wird geworfen, dann ein Glücksrad mit den Feldern rot (r), blau (b), gelb (g) gedreht.",e1:MZ,e2:R3},
+  mw:{t:"Eine Münze (W, Z) wird geworfen, dann wird gewürfelt.",e1:MZ,e2:W6S},
+  rr3:{t:"Ein Glücksrad mit 3 gleichen Feldern rot (r), blau (b), gelb (g) wird zweimal gedreht.",e1:R3,e2:R3},
+  rr4:{t:"Ein Glücksrad mit 4 gleichen Feldern wird zweimal gedreht.",e1:R4,e2:R4},
+  mr5:{t:"Eine Münze wird geworfen, dann ein Glücksrad mit 5 gleichen Feldern (1 bis 5) gedreht.",e1:MZ,e2:R5},
+  ww:{t:"Ein roter und ein blauer Würfel werden geworfen.",e1:W6S,e2:W6S},
+  wr4:{t:"Es wird gewürfelt, dann ein Glücksrad mit 4 gleichen Feldern gedreht.",e1:W6S,e2:R4},
+  wr5:{t:"Es wird gewürfelt, dann ein Glücksrad mit 5 gleichen Feldern gedreht.",e1:W6S,e2:R5},
+  lab:{t:"Aus den Losen A, B, C, D, E wird eins gezogen, zurückgelegt und noch eins gezogen.",e1:["A","B","C","D","E"],e2:["A","B","C","D","E"]},
+  abc:{t:"Aus den Losen A, B, C wird eins gezogen, zurückgelegt und noch eins gezogen.",e1:["A","B","C"],e2:["A","B","C"]}};
+const omega=x=>x.e1.flatMap(a=>x.e2.map(b=>PR(a,b)));
+/* Ereignisse (Liste je Experiment) */
+const EV={
+  mm:[["mindestens einmal Wappen",(a,b)=>a==="W"||b==="W"],["zweimal Zahl",(a,b)=>a==="Z"&&b==="Z"],["genau einmal Wappen",(a,b)=>(a==="W")!==(b==="W")],["zweimal das Gleiche",(a,b)=>a===b],["erst Zahl, dann Wappen",(a,b)=>a==="Z"&&b==="W"]],
+  mw:[["Wappen und gerade Zahl",(a,b)=>a==="W"&&b%2===0],["Zahl und Augenzahl größer als 4",(a,b)=>a==="Z"&&b>4],["Wappen und 6",(a,b)=>a==="W"&&b===6],["Zahl und ungerade Zahl",(a,b)=>a==="Z"&&b%2===1],["Augenzahl 1",(a,b)=>b===1],["Wappen und Augenzahl höchstens 2",(a,b)=>a==="W"&&b<=2]],
+  ww:[["Pasch",(a,b)=>a===b],["mindestens eine 6",(a,b)=>a===6||b===6],["roter Würfel größer als blauer",(a,b)=>a>b],["Augensumme mindestens 10",(a,b)=>a+b>=10],["beide Augenzahlen gerade",(a,b)=>a%2===0&&b%2===0],["Augensumme höchstens 4",(a,b)=>a+b<=4]]};
+for(let k=2;k<=12;k++)EV.ww.push(["Augensumme "+k,(a,b)=>a+b===k]);
+const evMenge=(x,e)=>x.e1.flatMap(a=>x.e2.filter(b=>e[1](a,b)).map(b=>PR(a,b)));
+const EXPN=lv=>lv===0?"mm":lv===1?"mw":"ww";
+const tBild=k=>k==="ww"?tafelSvg():"";
+
+/* 4-1 Ergebnisse auflisten – Typen: Anzahl · fehlendes Paar · Ω als Menge
+   0★ Münzen, Rad mit 2 Feldern · 1★ Münze + Würfel, Rad 3 Felder · 2★ zwei Würfel, Würfel + Rad, Lose */
+function g4a(lv,i){const t=typ(i,3);
+  if(t===0){const k=pick([["mm","rr2","mr3"],["mw","rr3","rr4","mr5"],["ww","wr4","wr5","lab"]][lv]),x=EXP[k],a=x.e1.length,b=x.e2.length;
+    return Object.assign(num(`${x.t}<br>Wie viele Ergebnisse gibt es?`,a*b,"",`Anzahl 1. Stufe · Anzahl 2. Stufe = ${a} · ${b} = ${a*b}`),{kat:"n"+k});}
+  if(t===1){const k=pick([["mm","rr2"],["mr3","rr3"],["mw","abc"]][lv]),x=EXP[k],O=omega(x),f=rnd(0,O.length-1),fehlt=O[f],rest=O.filter((_,j)=>j!==f);
+    const [a,b]=fehlt.slice(1,-1).split("|"),dreh=PR(b,a),falsch=[...new Set([dreh!==fehlt&&!rest.includes(dreh)?dreh:null,...shuffle(rest).slice(0,3)].filter(Boolean))];
+    return Object.assign(mc(`${x.t}<br>Ω = {${rest.join("; ")}; …}<br>Welches Paar fehlt?`,"",fehlt,falsch,`Systematisch: für jedes Ergebnis der 1. Stufe alle Ergebnisse der 2. Stufe. Es fehlt ${fehlt}.`),{kat:"f"+k+fehlt});}
+  const k=pick([["mm","rr2"],["mr3"],["rr3","abc"]][lv]),x=EXP[k],O=omega(x);
+  return paarForm(`${x.t}<br>Gib die Ergebnismenge Ω an.`,"","Ω",O,`Für jedes Ergebnis der 1. Stufe alle Ergebnisse der 2. Stufe: ${O.length} Paare.`,lv===0?12:18);}
+
+/* 4-2 Ereignisse als Menge – Typen: ist A eingetreten? · A als Menge · passende Beschreibung
+   0★ Münzen · 1★ Münze + Würfel · 2★ zwei Würfel (Augensumme, Pasch, Fallen) */
+function g4b(lv,i){const t=typ(i,3),k=EXPN(lv),x=EXP[k];
+  if(t===0){const e=pick(EV[k].filter(f=>{const n=evMenge(x,f).length;return n>=1&&n<x.e1.length*x.e2.length;})),A=evMenge(x,e),soll=rnd(0,1),O=omega(x).filter(p=>A.includes(p)===!!soll),pp=pick(O).slice(1,-1).split("|"),a=isNaN(pp[0])?pp[0]:+pp[0],b=isNaN(pp[1])?pp[1]:+pp[1],ja=e[1](a,b);
+    return Object.assign(mc(`${x.t} A := „${e[0]}“.<br>Das Ergebnis ist <b>${PR(a,b)}</b>. Ist A eingetreten?`,"",ja?"ja":"nein",[ja?"nein":"ja"],ja?`${PR(a,b)} gehört zu A.`:`${PR(a,b)} gehört nicht zu A.`),{kat:e[0]+a+b});}
+  if(t===1){const L=EV[k].filter(e=>{const n=evMenge(x,e).length;return n>=1&&n<=6;}),e=pick(L),A=evMenge(x,e);
+    return paarForm(`${x.t} A := „${e[0]}“.<br>Gib A als Menge an.`,tBild(k),"A",A,`A = {${A.join("; ")}} – ${A.length} Paar${A.length>1?"e":""}.`,lv===2?16:11);}
+  const L=EV[k].filter(e=>{const n=evMenge(x,e).length;return n>=1&&n<=6;}),e=pick(L),A=evMenge(x,e);
+  const andere=shuffle(L.filter(f=>f!==e&&evMenge(x,f).join()!==A.join())).slice(0,3).map(f=>f[0]);
+  let falsch=andere;if(lv===2&&/^Augensumme (\d+)$/.test(e[0])){const s=+e[0].match(/\d+/)[0];falsch=[...new Set([s+1,s-1].filter(v=>v>=2&&v<=12).map(v=>`Augensumme ${v}`).concat(andere))];}
+  return Object.assign(mc(`${x.t}<br>Welche Beschreibung passt zu <b>{${A.join("; ")}}</b>?`,"",e[0],falsch,`{${A.join("; ")}} ist „${e[0]}“.`),{kat:e[0]});}
+
+/* 4-3 P durch Abzählen – Typen: günstige Paare zählen · P als Bruch · P in Prozent / Vergleich
+   0★ Münzen · 1★ Münze + Würfel · 2★ zwei Würfel, Gegenereignis, Wetten vergleichen */
+const kenn=(z,n)=>{const p=z/n*100;return Number.isInteger(p)?p:Math.round(p);};
+function g4c(lv,i){const t=typ(i,3),k=EXPN(lv),x=EXP[k],N=x.e1.length*x.e2.length;
+  const L=EV[k].filter(e=>{const n=evMenge(x,e).length;return n>=1&&n<N;});
+  if(t===0){const e=pick(L),A=evMenge(x,e);
+    return Object.assign(num(`${x.t} A := „${e[0]}“.<br>Wie viele günstige Paare gibt es?`,A.length,"",`A = {${A.join("; ")}} → ${A.length} günstige Paare`,tBild(k)),{kat:"z"+e[0]});}
+  if(t===1){const e=pick(L),A=evMenge(x,e);
+    return pForm(`${x.t} A := „${e[0]}“.<br>Gib P(A) als Bruch an.`,tBild(k),A.length,N,`${A.length} günstige von ${N} Paaren → P(A) = ${fr(A.length,N)}`,"b"+e[0]);}
+  if(lv<2){const e=pick(L),A=evMenge(x,e),p=kenn(A.length,N);
+    return Object.assign(num(`${x.t} A := „${e[0]}“.<br>Gib P(A) in Prozent an${Number.isInteger(A.length/N*100)?"":" (auf ganze Prozent gerundet)"}.`,p,"%",`P(A) = ${fr(A.length,N)} ${Number.isInteger(A.length/N*100)?"=":"≈"} ${p} %`),{kat:"p"+e[0]});}
+  if(rnd(0,1)){const G=pick([["kein Pasch",30],["keine 6",25],["Augensumme nicht 7",30],["nicht beide Zahlen gerade",27]]),p=Math.round(G[1]/36*100);
+    return Object.assign(num(`${x.t}<br>Berechne P(${G[0]}) in Prozent (auf ganze Prozent gerundet).`,p,"%",`Gegenereignis: P = 1 − ${fr(36-G[1],36)} = ${fr(G[1],36)} ≈ ${p} %`,tafelSvg()),{kat:"g"+G[0]});}
+  let s1,s2;do{s1=rnd(2,12);s2=rnd(2,12);}while(s1===s2||(6-Math.abs(s1-7))===(6-Math.abs(s2-7)));
+  const c1=6-Math.abs(s1-7),c2=6-Math.abs(s2-7),r="Augensumme "+(c1>c2?s1:s2);
+  return Object.assign(mc(`Würfelbude: Du darfst auf eine Augensumme setzen – <b>${s1}</b> oder <b>${s2}</b>. Was ist die bessere Wahl?`,tafelSvg(),r,["Augensumme "+(c1>c2?s2:s1),"Beide sind gleich gut."],`Augensumme ${s1}: ${fr(c1,36)}, Augensumme ${s2}: ${fr(c2,36)}. Die Augensummen sind nicht gleich wahrscheinlich!`),{kat:"v"+s1+s2});}
 
 const CSS2=document.createElement("style");CSS2.textContent=".tab{border-collapse:collapse;margin:8px 0;background:#fff;color:#000}.tab th,.tab td{border:1px solid #000;padding:4px 10px;text-align:center}.tab th{background:#eee}.fin2 input{text-align:center}";document.head.appendChild(CSS2);
 
