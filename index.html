@@ -191,7 +191,10 @@ const LEVELS=[
     {id:"1a",nr:"1-1",name:"Zufallsexperimente",gen:g1a},
     {id:"1b",nr:"1-2",name:"Ereignisse",gen:g1b},
     {id:"1c",nr:"1-3",name:"Gegenereignis",gen:g1c}]},
-  {nr:2,name:"kommt bald"},{nr:3,name:"kommt bald"},{nr:4,name:"kommt bald"},{nr:5,name:"kommt bald"}];
+  {nr:2,name:"Vom Ausprobieren zur Wahrscheinlichkeit",spiele:[
+    {id:"2a",nr:"2-1",name:"Häufigkeiten",gen:g2a},
+    {id:"2b",nr:"2-2",name:"Viele Versuche",gen:g2b},
+    {id:"2c",nr:"2-3",name:"Schätzen",gen:g2c}]},{nr:3,name:"kommt bald"},{nr:4,name:"kommt bald"},{nr:5,name:"kommt bald"}];
 const ALLE_LEVEL_DA=false; /* auf true setzen, wenn alle Level gebaut sind */
 const ALLE=LEVELS.flatMap(l=>l.spiele||[]);
 const BONUS_PRO_MUENZE=5, HTML=true, STD_EINHEIT="";
@@ -339,6 +342,111 @@ function g1c(lv,i){const t=typ(i,3),o=omFuer(lv);
   const falsch=[e.falle,e.t,`${o.w} ${pick(e.A)}`].filter(Boolean);
   return Object.assign(mc(`${o.ex} A := „${e.t}“. Wie heißt das Gegenereignis Ā?`,bild(o),`„${e.g}“`,falsch.map(t=>`„${t}“`),`A = ${menge(e.A)} → Ā = ${menge(e.G)}, also Ā := „${e.g}“.`),{kat:e.g});
 }
+
+/* ================= Level 2: Vom Ausprobieren zur Wahrscheinlichkeit ================= */
+const LILA="#6A1B9A";
+const proz=x=>dez(rund(x*100))+" %";
+function wfl(z,g){g=g||30;const P={1:[[20,20]],2:[[11,11],[29,29]],3:[[11,11],[20,20],[29,29]],4:[[11,11],[29,11],[11,29],[29,29]],5:[[11,11],[29,11],[20,20],[11,29],[29,29]],6:[[11,10],[29,10],[11,20],[29,20],[11,30],[29,30]]}[z];
+  return P.map(p=>'<circle cx="'+p[0]+'" cy="'+p[1]+'" r="3.4" fill="#222"/>').join("");}
+function wuerfelReihe(zs){const pr=10,W=pr*44;let s='<svg viewBox="0 0 '+W+' '+(Math.ceil(zs.length/pr)*44)+'" style="max-width:100%;width:'+W+'px">';
+  zs.forEach((z,i)=>{const x=(i%pr)*44,y=Math.floor(i/pr)*44;s+='<g transform="translate('+x+','+y+')"><rect x="2" y="2" width="38" height="38" rx="8" fill="#fff" stroke="#222" stroke-width="2.2"/>'+wfl(z)+'</g>';});return s+'</svg>';}
+function hDiagramm(ns,reihen){const W=360,H=220,L=44,R=344,T=16,B=176,y=v=>B-v*(B-T),x=i=>L+20+i*((R-L-40)/Math.max(1,ns.length-1));
+  let s='<svg viewBox="0 0 '+W+' '+H+'" style="max-width:100%;width:'+W+'px;background:#fff;border-radius:10px;font-family:Arial,sans-serif">';
+  for(let k=0;k<=10;k++){const v=k/10;s+='<line x1="'+L+'" x2="'+R+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="'+(k%5?'#e6e6e6':'#bdbdbd')+'"/>';if(k%2===0)s+='<text x="'+(L-6)+'" y="'+(y(v)+4)+'" font-size="12" text-anchor="end" fill="#000">'+dez(v)+'</text>';}
+  s+='<line x1="'+L+'" x2="'+L+'" y1="'+(T-6)+'" y2="'+B+'" stroke="#000"/><line x1="'+L+'" x2="'+(R+6)+'" y1="'+B+'" y2="'+B+'" stroke="#000"/>';
+  s+='<text x="'+(L-6)+'" y="'+(T-4)+'" font-size="13" font-weight="bold" fill="'+LILA+'" text-anchor="end">h</text><text x="'+(R+6)+'" y="'+(B+34)+'" font-size="13" font-weight="bold" text-anchor="end" fill="#000">n</text>';
+  ns.forEach((n,i)=>{s+='<text x="'+x(i)+'" y="'+(B+17)+'" font-size="12" text-anchor="middle" fill="#000">'+n+'</text>';});
+  reihen.forEach(r=>{const c=r.farbe||LILA;s+='<polyline points="'+r.h.map((v,i)=>x(i)+','+y(v)).join(" ")+'" fill="none" stroke="'+c+'" stroke-width="2.6"/>';
+    r.h.forEach((v,i)=>{s+='<circle cx="'+x(i)+'" cy="'+y(v)+'" r="4.6" fill="'+c+'" stroke="#fff"/>';});
+    if(r.name)s+='<text x="'+(x(r.h.length-1)+2)+'" y="'+(y(r.h[r.h.length-1])-9)+'" font-size="14" font-weight="bold" fill="'+c+'" text-anchor="end">'+r.name+'</text>';});
+  return s+'</svg>';}
+/* Versuchsreihe, die sich bei p einpendelt */
+function versuchsReihe(p,ns){const sw=[.22,.12,.07,.03,.015,.01];return ns.map((n,i)=>{let v=p+(Math.random()<.5?-1:1)*sw[Math.min(i,5)]*(0.6+Math.random()*.4);
+  v=Math.max(.02,Math.min(.98,v));if(i===ns.length-1)v=p+(Math.random()<.5?-1:1)*.005*rnd(0,1);return Math.round(v*100)/100;});}
+function bruchForm(q,svg,z,n,ex,kat){return{q,svg,form:`<span class="mform">h = <span class="fr fin2"><span><input class="fx" style="width:3.2em" inputmode="numeric" autocomplete="off" aria-label="Zähler"></span><span><input class="fx" style="width:3.2em" inputmode="numeric" autocomplete="off" aria-label="Nenner"></span></span></span><div class="mhilf">Jeder gleichwertige Bruch zählt.</div>`,
+  check:v=>{const a=zahl(v[0]),b=zahl(v[1]),ok=!isNaN(a)&&!isNaN(b)&&b!==0&&Math.abs(a/b-z/n)<1e-9;return[ok,ok];},loes:z+"/"+n,ex,kat:kat||(z+"/"+n)};}
+const N0=[10,20,100],N1=[25,50,200];
+const SITU=[
+  {t:"Eine Münze wird {n}-mal geworfen. {H}-mal kommt Wappen.",e:"Wappen"},
+  {t:"Ein Würfel wird {n}-mal geworfen. {H}-mal kommt eine 6.",e:"6"},
+  {t:"Ein Lego-Stein wird {n}-mal geworfen. {H}-mal landet er mit den Noppen oben.",e:"Noppen oben"},
+  {t:"Am Glücksrad wird {n}-mal gedreht. {H}-mal bleibt es auf Rot stehen.",e:"rot"},
+  {t:"Beim Entenangeln wird {n}-mal geangelt. {H}-mal gibt es einen Gewinn.",e:"Gewinn"},
+  {t:"Im Handyspiel werden {n} Lootboxen geöffnet. {H}-mal ist ein seltenes Item drin.",e:"selten"}];
+const situ=(n,H)=>{const s=pick(SITU);return{t:s.t.replace("{n}",n).replace("{H}",H),e:s.e};};
+const hNett=n=>{for(let k=0;k<50;k++){const H=rnd(1,n-1);if(Number.isInteger(H/n*100))return H;}return n/2;};
+/* 2-1 Häufigkeiten – Typen: H ablesen · h als Bruch · h als Dezimalzahl/Prozent
+   0★ n = 10, 20, 100 · 1★ n = 25, 50, 200, Ereignisse · 2★ fehlende Tabellenwerte, Summe 1, Vergleich */
+function g2a(lv,i){const t=typ(i,3);
+  if(t===0){
+    if(lv<2){const n=lv===0?10:20,zs=Array.from({length:n},()=>rnd(1,6));
+      if(lv===0){const z=rnd(1,6),H=zs.filter(x=>x===z).length;
+        return num(`Der Fuchs hat ${n}-mal gewürfelt. Wie oft kam die Augenzahl ${z}?`,H,"",`Zähle alle Würfel mit ${z} Augen: H(${z}) = ${H}.`,wuerfelReihe(zs));}
+      const e=pick([["gerade Augenzahl",x=>x%2===0,"2, 4 oder 6"],["Augenzahl größer als 4",x=>x>4,"5 oder 6"],["Augenzahl höchstens 2",x=>x<=2,"1 oder 2"]]),H=zs.filter(e[1]).length;
+      return num(`Der Fuchs hat ${n}-mal gewürfelt. A := „${e[0]}“. Wie oft ist A eingetreten?`,H,"",`Zähle alle Würfe mit ${e[2]}: H(A) = ${H}.`,wuerfelReihe(zs));}
+    const n=pick([40,50,60,80,100]),a=rnd(5,n/3|0),b=rnd(5,n/3|0),c=n-a-b;const fehl=rnd(0,2),F=["rot","blau","gelb"],H=[a,b,c];
+    return num(`Ein Glücksrad wurde ${n}-mal gedreht. ${F.map((f,k)=>k===fehl?"":`${f}: ${H[k]}-mal`).filter(Boolean).join(", ")}. Wie oft kam ${F[fehl]}?`,H[fehl],"",`Alle zusammen ergeben n = ${n}: ${n} − ${H.filter((_,k)=>k!==fehl).join(" − ")} = ${H[fehl]}.`);}
+  if(t===1){
+    if(lv===0){const n=pick(N0),H=rnd(1,n-1),s=situ(n,H);return bruchForm(`${s.t}<br>Gib die relative Häufigkeit h(${s.e}) als Bruch an.`,"",H,n,`h = H durch n = ${H}/${n}`);}
+    if(lv===1){const n=pick(N1),a=rnd(2,n/4|0),b=rnd(2,n/4|0),c=n-a-b;
+      return bruchForm(`Ein Glücksrad wurde ${n}-mal gedreht: rot ${a}-mal, blau ${b}-mal, gelb ${c}-mal.<br>A := „nicht gelb“. Gib h(A) als Bruch an.`,"",a+b,n,`H(A) = ${a} + ${b} = ${a+b} → h(A) = ${a+b}/${n}`);}
+    const n1=pick([10,20,25]),n2=pick([50,100,200]);let H1,H2;for(let k=0;k<80;k++){H1=rnd(1,n1-1);H2=rnd(1,n2-1);if(Math.abs(H1/n1-H2/n2)>=.04&&H1<H2)break;}
+    const r=H1/n1>H2/n2?"Mia":"Ben";
+    return Object.assign(mc(`Losbude: Mia zieht ${n1} Lose und hat ${H1} Gewinne. Ben zieht ${n2} Lose und hat ${H2} Gewinne. Wer hatte mehr Glück?`,"",r,["Mia","Ben","beide gleich viel"],`Mia: ${H1}/${n1} = ${proz(H1/n1)}, Ben: ${H2}/${n2} = ${proz(H2/n2)}. Entscheidend ist die relative Häufigkeit, nicht die Anzahl der Gewinne.`),{kat:r});}
+  if(lv<2){const n=pick(lv===0?N0:N1),H=hNett(n),s=situ(n,H),inProz=rnd(0,1);
+    return inProz?num(`${s.t}<br>Gib h(${s.e}) in Prozent an.`,H/n*100,"%",`h = ${H}/${n} = ${H/n*100}/100 = ${dez(H/n)} = ${proz(H/n)}`)
+                 :num(`${s.t}<br>Gib h(${s.e}) als Dezimalzahl an.`,H/n,"",`h = ${H}/${n} = ${H/n*100}/100 = ${dez(H/n)}`);}
+  if(rnd(0,1)){const a=pick([.1,.15,.2,.25,.3]),b=pick([.2,.25,.3,.35,.4]),c=rund(1-a-b);
+    return num(`Relative Häufigkeiten am Glücksrad: h(rot) = ${dez(a)}, h(blau) = ${dez(b)}, h(gelb) fehlt. Es gibt nur diese drei Farben. Wie groß ist h(gelb)?`,c,"",`Alle zusammen ergeben 1: 1 − ${dez(a)} − ${dez(b)} = ${dez(c)}`);}
+  let n,hh;do{n=pick([20,40,50,80]);hh=pick([.1,.15,.2,.25,.3,.4]);}while(!Number.isInteger(rund(hh*n)));
+  return num(`Ein Lego-Stein wurde ${n}-mal geworfen. Die relative Häufigkeit für „Noppen oben“ war ${dez(hh)}. Wie oft lag er mit den Noppen oben?`,rund(hh*n),"",`H = h · n = ${dez(hh)} · ${n} = ${dez(rund(hh*n))}`);}
+/* 2-2 Viele Versuche – Typen: Einpendelwert ablesen · verlässlichere Aussage wählen · Stimmt das?
+   0★ klare Linien · 1★ Tabellen · 2★ Fallen, zwei Reihen */
+const P_WERTE=[.2,.25,.3,.35,.4,.5,.6,.65,.7,.75];
+const STIMMT=[
+  [["Je mehr Versuche, desto weniger schwankt die relative Häufigkeit.",true],["Nach 5 Würfen weiß man genau, wie oft eine 6 kommt.",false],["Bei wenigen Versuchen springt die relative Häufigkeit oft stark.",true],["Man darf die Ergebnisse mehrerer Gruppen zusammenzählen.",true]],
+  [["Bei 100 Münzwürfen kommt genau 50-mal Wappen.",false],["Bei 1000 Würfen ist h ein besserer Schätzwert als bei 10 Würfen.",true],["Eine Simulation am Computer ersetzt viele echte Versuche.",true],["Nach 20 Würfen pendelt sich h immer genau ein.",false]],
+  [["Nach 6 Würfen ohne 6 ist der Würfel bestimmt kaputt.",false],["Nach 10-mal Wappen ist beim nächsten Wurf Zahl wahrscheinlicher.",false],["Auch nach 1000 Würfen kann h noch ein bisschen schwanken.",true],["Wirft man 10-mal und erhält h = 0,8, ist das ein verlässlicher Schätzwert.",false]]];
+function g2b(lv,i){const t=typ(i,3);
+  if(t===0){const p=pick(P_WERTE),ns=[10,50,100,500,1000],h=versuchsReihe(p,ns);
+    if(lv===0)return Object.assign(mc(`Das Diagramm zeigt die relative Häufigkeit nach immer mehr Versuchen. Bei welchem Wert pendelt sie sich ungefähr ein?`,hDiagramm(ns,[{h}]),dez(p),[dez(h[0]),dez(rund(Math.min(.95,p+.2))),dez(rund(Math.max(.05,p-.2)))],`Am Ende (bei 500 und 1000 Versuchen) liegt die Linie fast gleich bei ungefähr ${dez(p)}. Der erste Wert ${dez(h[0])} ist nach nur 10 Versuchen noch unsicher.`),{kat:dez(p)});
+    if(lv===1){const H=ns.map((n,k)=>Math.round(h[k]*n));
+      return Object.assign(mc(`Ein Lego-Stein wurde immer wieder geworfen.<br><table class="tab"><tr><th>n</th>${ns.map(n=>`<td>${n}</td>`).join("")}</tr><tr><th>H(Noppen oben)</th>${H.map(x=>`<td>${x}</td>`).join("")}</tr></table>Bei welchem Wert pendelt sich h ungefähr ein?`,"",dez(p),[dez(rund(H[0]/10)),dez(rund(Math.min(.95,p+.15))),dez(rund(Math.max(.05,p-.15)))],`Bei vielen Versuchen: ${H[4]}/1000 ≈ ${dez(p)}. Die ersten Werte schwanken noch.`),{kat:dez(p)});}
+    const p2=pick(P_WERTE.filter(x=>Math.abs(x-p)>=.15)),h2=versuchsReihe(p2,ns),gr=p>p2?"A":"B";
+    return Object.assign(mc(`Zwei Glücksräder A und B wurden immer wieder gedreht. Gezeigt ist h(Gewinn). Bei welchem Rad ist die Gewinnchance größer?`,hDiagramm(ns,[{h,farbe:"#1565C0",name:"A"},{h:h2,farbe:"#C2410C",name:"B"}]),"Rad "+gr,["Rad "+(gr==="A"?"B":"A"),"Das kann man nicht sagen."],`Entscheidend ist, wo sich die Linien am Ende einpendeln: A bei ungefähr ${dez(p)}, B bei ungefähr ${dez(p2)}. Am Anfang (10 Versuche) kann es anders aussehen.`),{kat:gr});}
+  if(t===1){const P=pick([["Mia","Ben"],["Lena","Tom"],["Gruppe 1","die ganze Klasse"],["Ole","Sara"]]);
+    let n1,n2;if(lv===0){n1=pick([5,10]);n2=pick([500,1000]);}else if(lv===1){n1=pick([20,40,50]);n2=pick([300,400,600]);}else{n1=pick([10,12]);n2=pick([800,1200]);}
+    const klein=rnd(0,1);const A=klein?P[0]:P[1],B=klein?P[1]:P[0],nA=klein?n1:n2,nB=klein?n2:n1,r=nA>nB?A:B;
+    let q;if(lv<2)q=`${A} hat ${nA} Versuche gemacht, ${B} ${nB} Versuche. Wessen relative Häufigkeit ist der verlässlichere Schätzwert?`;
+    else{q=`Münzwurf: ${A} hat ${nA}-mal geworfen und ${nA>nB?"h(Wappen) = 0,47":"genau h(Wappen) = 0,5"} erhalten. ${B} hat ${nB}-mal geworfen und ${nB>nA?"h(Wappen) = 0,47":"genau h(Wappen) = 0,5"} erhalten. Wessen Ergebnis ist verlässlicher?`;}
+    return Object.assign(mc(q,"",r,[r===A?B:A,"beide gleich"],`${r} hat viel mehr Versuche gemacht (${Math.max(nA,nB)} statt ${Math.min(nA,nB)}). Je mehr Versuche, desto verlässlicher ist der Schätzwert${lv===2?" – auch wenn das andere Ergebnis „schöner“ aussieht.":"."}`),{kat:r});}
+  const S=pick(STIMMT[lv]);
+  return Object.assign(mc(`Stimmt das?<br><b>„${S[0]}“</b>`,"",S[1]?"stimmt":"stimmt nicht",[S[1]?"stimmt nicht":"stimmt"],S[1]?"Das stimmt.":"Das stimmt nicht. "+(lv===2?"Der Zufall hat kein Gedächtnis, und bei wenigen Versuchen ist h noch unsicher.":"Bei wenigen Versuchen schwankt h noch stark, und genaue Vorhersagen gibt es beim Zufall nicht.")),{kat:S[1]?"ja":"nein"});}
+/* 2-3 Schätzen – Typen: P schätzen · erwartete Anzahl · rückwärts
+   0★ runde Werte · 1★ Lootbox/Glücksrad · 2★ rückwärts, Prozent mit Kommastelle */
+function g2c(lv,i){const t=typ(i,3);
+  if(t===0){
+    if(lv===0){const n=pick([100,1000]),p=pick([.1,.2,.3,.4,.5,.6,.7]),H=rund(p*n),s=situ(n,H),pz=rnd(0,1);
+      return pz?num(`${s.t}<br>Schätze die Wahrscheinlichkeit P(${s.e}) in Prozent.`,p*100,"%",`Viele Versuche: P ≈ h = ${H}/${n} = ${dez(p)} = ${proz(p)}`)
+               :num(`${s.t}<br>Schätze die Wahrscheinlichkeit P(${s.e}) als Dezimalzahl.`,p,"",`Viele Versuche: P ≈ h = ${H}/${n} = ${dez(p)}`);}
+    if(lv===1){const n=pick([500,2000,5000]),p=pick([.02,.04,.05,.1,.15,.25]),H=rund(p*n),c=rnd(0,1);
+      const q=c?`Spieler haben zusammen ${n} Lootboxen geöffnet. ${H}-mal war ein legendäres Item drin.<br>Schätze P(legendär) in Prozent.`:`Ein Glücksrad auf dem Jahrmarkt wurde ${n}-mal gedreht und gab ${H} Gewinne.<br>Schätze P(Gewinn) in Prozent.`;
+      return num(q,p*100,"%",`P ≈ ${H}/${n} = ${dez(p)} = ${proz(p)}`);}
+    const n=pick([400,800,1000,2000]),p=pick([.025,.125,.375,.075,.175]),H=rund(p*n);
+    return num(`Ein Kronkorken wurde ${n}-mal geworfen. ${H}-mal lag er mit den Zacken oben.<br>Schätze P(Zacken oben) in Prozent.`,p*100,"%",`P ≈ ${H}/${n} = ${dez(p)} = ${proz(p)}`);}
+  if(t===1){let p,n,q;
+    if(lv===0){p=pick([.1,.2,.25,.5]);n=pick([20,40,100,200]);q=`Die Wahrscheinlichkeit für ein Ereignis ist ungefähr ${dez(p)}. Wie oft tritt es bei ${n} Versuchen ungefähr ein?`;}
+    else if(lv===1){p=pick([.05,.1,.15,.25,.35]);n=pick([20,40,60,80,200]);
+      q=pick([`P(legendär) ≈ ${proz(p)}. Du öffnest ${n} Lootboxen. Wie viele legendäre Items kannst du ungefähr erwarten?`,`Am Glücksrad ist P(Gewinn) ≈ ${proz(p)}. Wie viele Gewinne gibt es bei ${n} Drehungen ungefähr?`,`P(Noppen oben) ≈ ${dez(p)}. Der Lego-Stein wird ${n}-mal geworfen. Wie oft landet er ungefähr mit den Noppen oben?`]);}
+    else{p=pick([.025,.125,.075,.375]);n=pick([40,80,120,200,400]);q=`P(Treffer) ≈ ${proz(p)}. Wie viele Treffer erwartet man bei ${n} Versuchen ungefähr?`;}
+    const E=rund(p*n);if(!Number.isInteger(E))return g2c(lv,null);
+    return Object.assign(num(q,E,"",`Erwartete Anzahl ≈ n · P = ${n} · ${dez(p)} = ${E}. Das ist nur ungefähr!`),{kat:String(E)});}
+  let p,E;if(lv===0){p=pick([.1,.2,.25,.5]);E=pick([5,10,20]);}else if(lv===1){p=pick([.05,.1,.2,.25]);E=pick([2,3,4,5,10]);}else{p=pick([.02,.04,.05,.125]);E=pick([1,2,3,5]);}
+  const n=rund(E/p);if(!Number.isInteger(n))return g2c(lv,null);
+  const q=lv===2?`P(legendär) ≈ ${proz(p)}. Wie viele Lootboxen muss man ungefähr öffnen, um ${E} legendäre Item${E>1?"s":""} zu erwarten?`:`P ≈ ${lv===0?dez(p):proz(p)}. Wie viele Versuche braucht man ungefähr für ${E} Treffer?`;
+  return Object.assign(num(q,n,"",`n · ${dez(p)} ≈ ${E} → n ≈ ${E} ÷ ${dez(p)} = ${n}. Probe: ${n} · ${dez(p)} = ${E}.`),{kat:String(n)});}
+
+const CSS2=document.createElement("style");CSS2.textContent=".tab{border-collapse:collapse;margin:8px 0;background:#fff;color:#000}.tab th,.tab td{border:1px solid #000;padding:4px 10px;text-align:center}.tab th{background:#eee}.fin2 input{text-align:center}";document.head.appendChild(CSS2);
 
 const MASTER=[]; /* Inhalt des Master-Levels wird später festgelegt */
 const masterSichtbar=()=>MASTER.length>0&&(S.lehrer||stars("m")>=3);
