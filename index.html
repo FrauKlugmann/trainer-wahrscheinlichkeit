@@ -62,6 +62,7 @@ h1 span{color:var(--gold)}
 .node.zu .kreis{background:#3a1d4e;color:#a98bbd;cursor:not-allowed}
 @keyframes puls{50%{box-shadow:0 0 0 14px rgba(255,213,74,.12),0 0 40px rgba(255,213,74,.9)}}
 .node b{font-size:1rem}
+.lh1{display:inline-block;margin:2px 0 4px;padding:1px 8px;border-radius:999px;background:#C62828;color:#fff;font-size:.75rem;font-weight:800}
 .sterne{display:flex;gap:3px}
 .sterne svg{width:28px;height:28px}
 .btn{font:inherit;cursor:pointer;border:0;background:var(--gruen);color:#fff;font-weight:800;font-size:1rem;border-radius:999px;padding:9px 22px;box-shadow:0 5px 0 var(--gruend);touch-action:manipulation}
@@ -202,8 +203,12 @@ const LEVELS=[
   {nr:4,name:"Zweistufige Zufallsexperimente",spiele:[
     {id:"4a",nr:"4-1",name:"Ergebnisse auflisten",gen:g4a},
     {id:"4b",nr:"4-2",name:"Ereignisse als Menge",gen:g4b},
-    {id:"4c",nr:"4-3",name:"P durch Abzählen",gen:g4c}]},{nr:5,name:"kommt bald"}];
-const ALLE_LEVEL_DA=false; /* auf true setzen, wenn alle Level gebaut sind */
+    {id:"4c",nr:"4-3",name:"P durch Abzählen",gen:g4c}]},
+  {nr:5,name:"Wahrscheinlichkeit im Alltag",spiele:[
+    {id:"5a",nr:"5-1",name:"Umfragen",gen:g5a},
+    {id:"5b",nr:"5-2",name:"Fair oder unfair?",gen:g5b},
+    {id:"5c",nr:"5-3",name:"Teilungsproblem",gen:g5c,runde:5,nurLH1:true}]}];
+const ALLE_LEVEL_DA=true; /* auf true setzen, wenn alle Level gebaut sind */
 const ALLE=LEVELS.flatMap(l=>l.spiele||[]);
 const BONUS_PRO_MUENZE=5, HTML=true, STD_EINHEIT="";
 let S={stars:{},bonus:{},topf:0,muenzen:0,mcredit:{},lehrer:false};
@@ -211,8 +216,8 @@ try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(S,JSON.parse(r));}cat
 S.bonus=S.bonus||{};S.mcredit=S.mcredit||{};S.topf=S.topf||0;S.muenzen=S.muenzen||0;
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
 const stars=id=>S.stars[id]||0;
-function offen(sp){if(S.lehrer)return true;const i=ALLE.findIndex(t=>t.id===sp.id);return ALLE.slice(0,i).every(t=>stars(t.id)>=1);} /* offen erst, wenn ALLE Spiele davor einen Stern haben */
-const bossOffen=()=>ALLE_LEVEL_DA&&(S.lehrer||ALLE.every(t=>stars(t.id)>=1));
+function offen(sp){if(S.lehrer)return true;const i=ALLE.findIndex(t=>t.id===sp.id);return ALLE.slice(0,i).filter(t=>!t.nurLH1).every(t=>stars(t.id)>=1);} /* offen erst, wenn ALLE Spiele davor einen Stern haben */
+const bossOffen=()=>ALLE_LEVEL_DA&&(S.lehrer||ALLE.filter(t=>!t.nurLH1).every(t=>stars(t.id)>=1));
 const summe=()=>Object.values(S.stars).reduce((a,b)=>a+b,0);
 
 /* ================= Hilfen ================= */
@@ -637,9 +642,114 @@ function g4c(lv,i){const t=typ(i,3),k=EXPN(lv),x=EXP[k],N=x.e1.length*x.e2.lengt
   const c1=6-Math.abs(s1-7),c2=6-Math.abs(s2-7),r="Augensumme "+(c1>c2?s1:s2);
   return Object.assign(mc(`Würfelbude: Du darfst auf eine Augensumme setzen – <b>${s1}</b> oder <b>${s2}</b>. Was ist die bessere Wahl?`,tafelSvg(),r,["Augensumme "+(c1>c2?s2:s1),"Beide sind gleich gut."],`Augensumme ${s1}: ${fr(c1,36)}, Augensumme ${s2}: ${fr(c2,36)}. Die Augensummen sind nicht gleich wahrscheinlich!`),{kat:"v"+s1+s2});}
 
+
+/* ================= Level 5: Wahrscheinlichkeit im Alltag ================= */
+/* Regel: jede Runde alle Typen im Wechsel; 0★ ≈ LH3, 1★ ≈ LH2, 2★ ≈ LH1. 5-3 nur für LH1 (sperrt nichts). */
+const THEMEN=["haben einen Hund","spielen jeden Tag Fortnite","schauen jeden Tag YouTube","fahren mit dem Rad zur Schule","essen vegetarisch","lesen gern Mangas","haben ein eigenes Tablet","spielen in einem Verein Fußball"];
+function stich(lv){const L=[[[20,5],[25,4],[50,2],[100,1]],[[40,5],[80,5],[200,1],[250,4],[400,1],[500,1]],[[120,5],[150,2],[300,1],[600,1],[800,1]]][lv];
+  for(;;){const [n,st]=pick(L),p=st*rnd(1,Math.floor(95/st));const k=n*p/100;if(Number.isInteger(k)&&k>0&&k<n)return{n,k,p};}}
+const VG=(k,n,N)=>`${fr(k,n)} = ${fr("x",N)} → x = ${fr(k+" · "+N,n)} = ${k*N/n}`;
+const JN0=[["100 zufällig ausgeloste Schüler aus allen Klassen werden befragt.","ja"],["Nur die Fußball-AG wird gefragt, welcher Sport am beliebtesten ist.","nein"],["Ein Kandidat für die Schülersprecherwahl fragt nur seine 3 besten Freunde.","nein"],["Bei einer Online-Umfrage darf jeder beliebig oft klicken.","nein"],["200 zufällig ausgewählte Wähler aus der ganzen Stadt werden befragt.","ja"],["Vor dem Fitnessstudio wird gefragt, wie oft man Sport macht.","nein"],["Ein Streamer fragt seine Follower, ob Streamen der beste Beruf ist.","nein"],["Aus jeder Klasse werden 10 Schüler ausgelost.","ja"]];
+const BEST1=[["Welches Essen soll es beim Schulfest geben?","60 ausgeloste Schüler aus allen Klassen",["die 25 Schüler der eigenen Klasse","eine Insta-Umfrage mit 900 Klicks","5 Lehrer"]],
+  ["Wie viele Stunden schlafen Jugendliche?","500 zufällig ausgewählte Jugendliche aus ganz Deutschland",["20 Jugendliche aus einem Gaming-Camp","eine Online-Umfrage, bei der man mehrfach klicken kann","die Eltern einer Klasse"]],
+  ["Wer wird Bürgermeister?","1000 zufällig ausgewählte Wähler der Stadt",["100 Mitglieder einer Partei","die Leser eines Fan-Blogs","10 Leute auf dem Marktplatz"]],
+  ["Soll die Schule ein Handyverbot bekommen?","150 ausgeloste Schüler aus allen Klassen",["die Schülervertretung (8 Schüler)","alle Schüler der 5. Klassen","eine Abstimmung im Klassenchat"]]];
+const GRUND=["Es wird nur eine bestimmte Gruppe befragt.","Es sind viel zu wenige Befragte.","Man kann mehrfach abstimmen.","Die Umfrage ist aussagekräftig."];
+const WARUM2=[["Nur Fans vor dem Stadion werden nach ihrem Lieblingssport gefragt.",0],["Bei der Abstimmung über die Klassenfahrt im Chat kann jeder so oft klicken, wie er will.",2],["Für eine Prognose zur Schülersprecherwahl werden 3 Schüler gefragt.",1],["Aus allen Klassen werden 150 Schüler ausgelost.",3],["Ein YouTuber fragt seine Abonnenten, ob YouTube besser als Fernsehen ist.",0],["Beim Online-Voting für den besten Song gibt es keine Anmeldung, jeder kann unbegrenzt voten.",2],["Für eine Wahlprognose in einer Stadt mit 50 000 Wählern werden 10 Leute gefragt.",1],["1000 zufällig ausgewählte Wähler werden für eine Wahlprognose befragt.",3]];
+
+/* 5-1 Umfragen – Typen: Anteil in Prozent · hochrechnen · aussagekräftig?
+   0★ glatte Zahlen (Schule) · 1★ größere Zahlen, beste Umfrage wählen · 2★ Wahlumfrage, Grund erkennen */
+function g5a(lv,i){const t=typ(i,3);
+  if(t===0){const {n,k,p}=stich(lv),th=pick(THEMEN);
+    return Object.assign(num(`${n} Schüler wurden befragt. ${k} davon ${th}.<br>Wie groß ist der Anteil in Prozent?`,p,"%",`${fr(k,n)} = ${fr(p,100)} = ${p} %`),{kat:"a"+p});}
+  if(t===1){if(lv<2){const {n,k}=stich(lv),th=pick(THEMEN);let N;do{N=lv===0?pick([200,300,400,500,600,800]):pick([1000,1200,2000,5000,8000]);}while(!Number.isInteger(k*N/n));
+      const wo=lv===0?`Die Schule hat ${N} Schüler.`:`In der Stadt leben ${N} Jugendliche.`;
+      return Object.assign(num(`${n} zufällig ausgewählte ${lv===0?"Schüler":"Jugendliche"} wurden befragt, ${k} davon ${th}. ${wo}<br>Wie viele sind es hochgerechnet etwa?`,k*N/n,"",VG(k,n,N)),{kat:"h"+k*N/n});}
+    const n=pick([500,1000,2000]),p=rnd(12,38),k=n*p/100,N=pick([10000,20000,30000,50000]),P=pick(["X","Y","Z"]);
+    return Object.assign(num(`Wahlumfrage: ${n} zufällig ausgewählte Wähler wurden befragt, ${k} wählen Partei ${P}. Die Stadt hat ${N.toLocaleString("de-DE")} Wähler.<br>Wie viele Stimmen bekommt Partei ${P} hochgerechnet etwa?`,k*N/n,"",VG(k,n,N)),{kat:"w"+P+p});}
+  if(lv===0){const [s,a]=pick(JN0);return Object.assign(mc(`${s}<br>Ist die Umfrage aussagekräftig?`,"",a,[a==="ja"?"nein":"ja"],a==="ja"?"Die Befragten sind zufällig aus allen ausgewählt.":"Die Befragten sind nicht zufällig aus allen ausgewählt – oder es sind zu wenige."),{kat:s});}
+  if(lv===1){const [f,r,w]=pick(BEST1);return Object.assign(mc(`Frage: „${f}“<br>Welche Umfrage ist am aussagekräftigsten?`,"",r,w,`Am besten: ${r} – zufällig aus allen und genug Befragte.`),{kat:f});}
+  const [s,g]=pick(WARUM2);return Object.assign(mc(`${s}<br>Was stimmt?`,"",GRUND[g],GRUND.filter((_,j)=>j!==g),GRUND[g]),{kat:s});}
+
+/* 5-2 Fair oder unfair? – Typen: P eines Spielers · fair? · Vorteil / Regel / Einsatz
+   0★ ein Würfel, Glücksrad · 1★ Münzen, Münze + Würfel · 2★ zwei Würfel, Gewinnspiel mit Einsatz */
+const DW=[["eine gerade Zahl",[2,4,6]],["eine ungerade Zahl",[1,3,5]],["1 oder 2",[1,2]],["5 oder 6",[5,6]],["eine 6",[6]],["eine 1",[1]],["eine Zahl größer als 3",[4,5,6]],["eine Zahl kleiner als 4",[1,2,3]],["3 oder 4",[3,4]],["4 oder 5",[4,5]],["1, 2, 3 oder 4",[1,2,3,4]],["2 oder 3",[2,3]]];
+const SP1=[["mm","zweimal das Gleiche","verschieden",(a,b)=>a===b,(a,b)=>a!==b],["mm","zweimal Wappen","zweimal Zahl",(a,b)=>a==="W"&&b==="W",(a,b)=>a==="Z"&&b==="Z"],["mm","mindestens einmal Wappen","zweimal Zahl",(a,b)=>a==="W"||b==="W",(a,b)=>a==="Z"&&b==="Z"],["mm","zweimal Wappen","sonst",(a,b)=>a==="W"&&b==="W",(a,b)=>!(a==="W"&&b==="W")],
+  ["mw","Wappen","Zahl",(a,b)=>a==="W",(a,b)=>a==="Z"],["mw","Wappen und gerade Zahl","Zahl und ungerade Zahl",(a,b)=>a==="W"&&b%2===0,(a,b)=>a==="Z"&&b%2===1],["mw","eine 6","eine 1",(a,b)=>b===6,(a,b)=>b===1],["mw","Wappen und Augenzahl größer als 4","Zahl",(a,b)=>a==="W"&&b>4,(a,b)=>a==="Z"],["mw","Augenzahl größer als 2","Augenzahl 1 oder 2",(a,b)=>b>2,(a,b)=>b<=2],["mw","Wappen","Zahl und gerade Zahl",(a,b)=>a==="W",(a,b)=>a==="Z"&&b%2===0]];
+const SP2=[["Pasch","Augensumme 7",(a,b)=>a===b,(a,b)=>a+b===7],["Augensumme gerade","Augensumme ungerade",(a,b)=>(a+b)%2===0,(a,b)=>(a+b)%2===1],["Augensumme 2 bis 6","Augensumme 7 bis 12",(a,b)=>a+b<=6,(a,b)=>a+b>=7],["roter Würfel größer als blauer","blauer Würfel größer als roter",(a,b)=>a>b,(a,b)=>b>a],["Augensumme 2 bis 5","Augensumme 9 bis 12",(a,b)=>a+b<=5,(a,b)=>a+b>=9],["mindestens eine 6","Pasch",(a,b)=>a===6||b===6,(a,b)=>a===b&&a!==6],["Augensumme 6, 7 oder 8","Augensumme 2, 3, 11 oder 12",(a,b)=>a+b>=6&&a+b<=8,(a,b)=>[2,3,11,12].includes(a+b)],["beide Augenzahlen gerade","beide Augenzahlen ungerade",(a,b)=>a%2===0&&b%2===0,(a,b)=>a%2===1&&b%2===1],["Augensumme 10 oder mehr","Augensumme 4 oder weniger",(a,b)=>a+b>=10,(a,b)=>a+b<=4],["Augensumme 8","Augensumme 6",(a,b)=>a+b===8,(a,b)=>a+b===6],["Augensumme 7","Augensumme 2, 3 oder 12",(a,b)=>a+b===7,(a,b)=>[2,3,12].includes(a+b)]];
+function spiel5(lv){
+  if(lv===0){if(rnd(0,1)){let A,B;do{A=pick(DW);B=pick(DW);}while(A===B||A[1].some(z=>B[1].includes(z)));
+      const rest=6-A[1].length-B[1].length;return{t:`Würfel: Du gewinnst bei ${A[0]}, der Fuchs bei ${B[0]}${rest?", sonst wird noch einmal gewürfelt":""}.`,du:A[1].length,fu:B[1].length,N:6,svg:""};}
+    const n=pick([4,6,8,10]);let a=rnd(1,Math.floor(n/2)),b=rnd(0,2)===0?a:rnd(1,n-a);if(a+b>n)b=n-a;
+    const F=[...Array(a).fill(["rot",""]),...Array(b).fill(["blau",""]),...Array(n-a-b).fill(["gelb",""])];
+    return{t:`Glücksrad mit ${n} gleichen Feldern: Du gewinnst bei Rot, der Fuchs bei Blau${n-a-b?", bei Gelb wird noch einmal gedreht":""}.`,du:a,fu:b,N:n,svg:radSvg(F,60)};}
+  if(lv===1){const [k,d,f,pd,pf]=pick(SP1),x=EXP[k],O=x.e1.flatMap(a=>x.e2.map(b=>[a,b]));const du=O.filter(([a,b])=>pd(a,b)).length,fu=O.filter(([a,b])=>pf(a,b)).length;
+    return{t:`${x.t} Du gewinnst bei „${d}“, der Fuchs bei „${f}“${du+fu<O.length?", sonst wird noch einmal gespielt":""}.`,du,fu,N:O.length,svg:""};}
+  const [d,f,pd,pf]=pick(SP2);let du=0,fu=0;for(let a=1;a<=6;a++)for(let b=1;b<=6;b++){if(pd(a,b))du++;else if(pf(a,b))fu++;}
+  return{t:`Roter und blauer Würfel: Du gewinnst bei „${d}“, der Fuchs bei „${f}“${du+fu<36?", sonst wird noch einmal gewürfelt":""}.`,du,fu,N:36,svg:tafelSvg()};}
+function g5b(lv,i){const t=typ(i,3);
+  if(t===2&&lv===2){const n=pick([4,5,6,8,10]),E=pick([1,2]),G=pick([...Array(n*E-1).keys()].map(z=>z+1).filter(z=>z>E));
+    return Object.assign(num(`Glücksrad am Schulfest: Eine Drehung kostet ${E} €. Das Rad hat ${n} gleiche Felder, auf einem Feld gewinnst du ${G} €.<br>Welcher Gewinn wäre fair?`,n*E,"€",`Bei ${n} Drehungen zahlst du ${n*E} € und gewinnst im Mittel einmal. Fair: Gewinn = ${n*E} €.`),{kat:"e"+n+E});}
+  const s=spiel5(lv),fair=s.du===s.fu;
+  if(t===0)return pForm(`${s.t}<br>Wie groß ist deine Gewinnwahrscheinlichkeit?`,s.svg,s.du,s.N,`P(du) = ${fr(s.du,s.N)}, P(Fuchs) = ${fr(s.fu,s.N)}`,"pd"+s.t);
+  if(t===1)return Object.assign(mc(`${s.t}<br>Ist das Spiel fair?`,s.svg,fair?"fair":"unfair",[fair?"unfair":"fair"],`P(du) = ${fr(s.du,s.N)}, P(Fuchs) = ${fr(s.fu,s.N)} → ${fair?"gleich groß, also fair":"verschieden, also unfair"}`),{kat:"f"+s.t});
+  const r=fair?"Keiner – das Spiel ist fair.":s.du>s.fu?"Du":"Der Fuchs";
+  return Object.assign(mc(`${s.t}<br>Wer ist im Vorteil?`,s.svg,r,["Du","Der Fuchs","Keiner – das Spiel ist fair."],`P(du) = ${fr(s.du,s.N)}, P(Fuchs) = ${fr(s.fu,s.N)}`),{kat:"v"+s.t});}
+
+/* 5-3 Teilungsproblem (nur für LH1) – Typen: fehlende Runden · Gewinnchance als Bruch · Einsatz teilen
+   0★ Spiel bis 3: 2:1, 1:2, 2:2 · 1★ Spiel bis 4: 3:2, 2:3, 3:3 · 2★ drei fehlende Runden (2:0, 0:2, bis 4 3:1, 1:1) */
+const STAENDE=[[[3,2,1],[3,1,2],[3,2,2]],[[4,3,2],[4,2,3],[4,3,3],[3,2,1]],[[3,2,0],[3,0,2],[4,3,1],[4,1,3],[3,1,1]]];
+function teil(z,f,h){const a=z-f,b=z-h,m=a+b-1;let g=0;for(let s=0;s<(1<<m);s++){let w=0;for(let k=0;k<m;k++)if(s>>k&1)w++;if(w>=a)g++;}return{a,b,m,g,N:1<<m};}
+const kuerz=(z,n)=>{const g=(x,y)=>y?g(y,x%y):x,t=g(z,n);return[z/t,n/t];};
+function g5c(lv,i){const t=typ(i,3),[z,f,h]=pick(STAENDE[lv]),T=teil(z,f,h),[pz,pn]=kuerz(T.g,T.N);
+  const st=`Fuchs und Hase spielen gleich gut. Wer zuerst ${z} Runden gewinnt, bekommt den Einsatz. Es steht ${f} : ${h}${f>h?" für den Fuchs":f<h?" für den Hasen":""}, dann bricht das Spiel ab.`;
+  if(t===0)return Object.assign(num(`${st}<br>Wie viele Runden fehlen höchstens?`,T.m,"",`Der Fuchs braucht noch ${T.a}, der Hase noch ${T.b} ${T.b===1?"Sieg":"Siege"} → höchstens ${T.a}+${T.b}−1 = ${T.m} ${T.m===1?"Runde":"Runden"}.`),{kat:"m"+T.m});
+  if(t===1)return pForm(`${st}<br>Mit welcher Wahrscheinlichkeit gewinnt der Fuchs?`,"",T.g,T.N,`${T.m} ${T.m===1?"Runde":"Runden"} ausspielen → ${T.N} gleich wahrscheinliche Wege, der Fuchs gewinnt auf ${T.g} → ${fr(T.g,T.N)}${pz!==T.g?" = "+fr(pz,pn):""}`,"t"+z+f+h);
+  const E=pn*pick([2,3,4,5,6,8,10]),wer=rnd(0,1),anteil=wer?E*(pn-pz)/pn:E*pz/pn,ding=pick(["€","Sammelkarten"]);
+  return Object.assign(num(`${st} Der Einsatz ist ${E} ${ding}.<br>Wie viel bekommt ${wer?"der Hase":"der Fuchs"} bei gerechter Teilung?`,anteil,ding==="€"?"€":"",`P(Fuchs) = ${fr(pz,pn)} → Fuchs ${E*pz/pn}, Hase ${E*(pn-pz)/pn} ${ding}`),{kat:"e"+anteil});}
+
+/* ================= Master-Level (nur im Trainer, richtig knifflig) ================= */
+/* Jede Master-Runde (5 Aufgaben) enthält jeden der 5 Aufgabentypen genau einmal – keine Doppelungen. */
+function gm1(lv,i){const t=typ(i,5);
+  if(t===0){for(;;){const n=pick([40,60,80,120,150]),p=pick([10,15,20,25,30,40]),k=n*p/100,N=pick([600,900,1200,1500]),x=N*p/100;if(!Number.isInteger(k)||!Number.isInteger(x))continue;
+    const th=pick(["„Ich zocke jeden Tag.“","„Ich habe ein Haustier.“","„Ich gehe gern zur Schule.“"]);
+    return Object.assign(num(`In einer Umfrage unter ${n} ausgelosten Schülern sagen ${k}: ${th} Hochgerechnet sind das an der ganzen Schule ${x} Schüler.<br>Wie viele Schüler hat die Schule?`,N,"",`${fr(k,n)} = ${fr(x,"x")} → x = ${fr(x+" · "+n,k)} = ${N}`),{kat:"N"});}}
+  if(t===1){for(;;){const p=pick([15,20,25,30,40,60]),k=pick([30,45,60,90,120]),n=k*100/p;if(!Number.isInteger(n))continue;
+    const wer=pick(["wollen ein Handyverbot in der Pause","finden das Schulessen gut","wollen eine Klassenfahrt ans Meer"]);
+    return Object.assign(num(`Bei einer Umfrage ${wer}: ${p} % der Befragten. Das sind ${k} Personen.<br>Wie viele Personen wurden befragt?`,n,"",`${p} % ≙ ${k} → 1 % ≙ ${dez(k/p)} → 100 % ≙ ${n}`),{kat:"n"});}}
+  if(t===2){const a=pick([18,22,26]),b=pick([20,24,30]),n2=pick([200,400]),k2=n2*b/100;
+    return Object.assign(mc(`Zwei Umfragen zur Schülersprecherwahl: Umfrage 1 fragt 50 ausgeloste Schüler, ${a} sind für Mia. Umfrage 2 fragt ${n2} ausgeloste Schüler, ${k2} sind für Mia.<br>Welcher Wert ist die bessere Schätzung für Mias Anteil?`,"",`${b} % aus Umfrage 2`,[`${a*2} % aus Umfrage 1`,`der Mittelwert ${dez((a*2+b)/2)} %`,"Man kann nichts sagen."],`Beide sind zufällig, aber Umfrage 2 ist viel größer – große Stichproben schwanken weniger.`),{kat:"v"});}
+  if(t===3){const n=pick([1000,2000]),k=pick(n===1000?[38,45,52,61]:[84,96,104,130]),p=k/n*100,ja=p>=5;
+    return Object.assign(mc(`Wahlprognose: Von ${n} zufällig ausgewählten Wählern wählen ${k} die Partei Z. Eine Partei braucht mindestens 5 % der Stimmen, um ins Parlament zu kommen.<br>Schafft Partei Z das nach dieser Prognose?`,"",ja?`ja, mit ${dez(p)} %`:`nein, nur ${dez(p)} %`,[ja?`nein, nur ${dez(p)} %`:`ja, mit ${dez(p)} %`,`ja, ${k} Stimmen reichen immer`,`nein, man kann es nicht berechnen`],`${fr(k,n)} = ${dez(p)} % → ${ja?"mindestens":"weniger als"} 5 %`),{kat:"h"});}
+  const G=pick([[60,15,40,30],[50,10,50,35],[40,12,60,18],[80,20,20,15]]),[m,km,j,kj]=G,p=(km+kj)/(m+j)*100;
+  return Object.assign(num(`Umfrage „Soll es einen Kiosk in der Schule geben?“: ${m} Mädchen befragt, ${km} sind dafür. ${j} Jungen befragt, ${kj} sind dafür.<br>Wie viel Prozent aller Befragten sind dafür?`,p,"%",`${km} + ${kj} = ${km+kj} von ${m} + ${j} = ${m+j} Befragten → ${fr(km+kj,m+j)} = ${dez(p)} % (nicht den Mittelwert der Prozente nehmen!)`),{kat:"g"});}
+
+function gm2(lv,i){const t=typ(i,5);
+  if(t===0){const G=pick([["einen Pasch",6],["die Augensumme 12",36],["Wappen und eine 6",12],["die Augensumme 11",18],["zweimal Wappen",4]]),E=pick([1,2]);
+    return Object.assign(num(`Ein Spiel kostet ${E} € Einsatz. Du gewinnst bei ${G[0]}.<br>Wie hoch muss der Gewinn sein, damit das Spiel fair ist?`,E*G[1],"€",`P = ${fr(1,G[1])} → im Mittel gewinnst du einmal in ${G[1]} Spielen. Fair: ${G[1]} · ${E} € = ${E*G[1]} €`),{kat:"g"});}
+  if(t===1){for(;;){const n=pick([5,8,10,20]),E=pick([1,2]),G=pick([n*E/2,n*E-2*E]);if(!(G>E&&Number.isInteger(G)))continue;
+    return Object.assign(num(`Losbude: Ein Los kostet ${E} €, jedes ${n}. Los gewinnt ${G} €. Du kaufst ${n*10} Lose.<br>Wie viel Euro verlierst du dabei im Mittel?`,n*10*E-10*G,"€",`Einsatz ${n*10} · ${E} € = ${n*10*E} €, Gewinne 10 · ${G} € = ${10*G} € → Verlust ${n*10*E-10*G} €`),{kat:"l"});}}
+  if(t===2){const S=pick([["zwei Münzen","Bei zweimal Wappen",4],["einem Würfel","Bei einer 6",6],["zwei Würfeln","Bei einem Pasch",6]]),E=pick([2,3]),fairG=E*S[2],G=fairG+pick([0,-E,E]),r=G===fairG?"ja":G<fairG?"nein, die Bude gewinnt auf Dauer":"nein, du gewinnst auf Dauer";
+    return Object.assign(mc(`Bude mit ${S[0]}: ${S[1]} bekommst du ${G} €, der Einsatz ist ${E} €.<br>Ist das Spiel fair?`,"",r,["ja","nein, die Bude gewinnt auf Dauer","nein, du gewinnst auf Dauer"],`Im Mittel gewinnst du einmal in ${S[2]} Spielen. Fair wäre ein Gewinn von ${S[2]} · ${E} € = ${fairG} €.`),{kat:"j"});}
+  if(t===3){const S=pick([["Glücksrad mit 5 gleichen Feldern, du gewinnst auf einem Feld",5],["zwei Münzen, du gewinnst bei zweimal Zahl",4],["Würfel, du gewinnst bei einer 1",6],["Lose, jedes 8. Los gewinnt",8]]),G=S[1]*pick([2,3,5]);
+    return Object.assign(num(`${S[0][0].toUpperCase()+S[0].slice(1)}. Der Gewinn beträgt ${G} €.<br>Welcher Einsatz wäre fair?`,G/S[1],"€",`Im Mittel gewinnst du einmal in ${S[1]} Spielen: ${G} € : ${S[1]} = ${G/S[1]} € pro Spiel`),{kat:"e"});}
+  const D=pick([[2,4,"1 oder 2","3, 4, 5 oder 6"],[1,5,"einer 6","1 bis 5"],[4,2,"1, 2, 3 oder 4","5 oder 6"],[3,3,"einer geraden Zahl","einer ungeraden Zahl"]]);
+  const EF=D[1]*pick([1,2,3]),ED=EF*D[0]/D[1];
+  return Object.assign(num(`Würfelduell: Du gewinnst bei ${D[2]}, der Fuchs bei ${D[3]}. Wer gewinnt, bekommt beide Einsätze. Der Fuchs setzt ${EF} €.<br>Wie viel musst du setzen, damit das Spiel fair ist?`,ED,"€",`Die Einsätze müssen im Verhältnis der Chancen stehen: ${D[0]} : ${D[1]} → du setzt ${EF} € · ${fr(D[0],D[1])} = ${dez(ED)} €`),{kat:"d"});}
+
+const LOOT_AUSSAGEN=[["Bei 2 % Drop-Rate bekommst du nach 50 Kisten den Skin garantiert.",false,"Auch nach 50 Kisten kann der Skin noch fehlen – 50 ist nur der Mittelwert."],["Wer 30 Kisten ohne Glück hatte, hat bei der nächsten Kiste eine höhere Chance.",false,"Jede Kiste ist neu – die Chance bleibt gleich."],["Bei 5 % Drop-Rate braucht man im Mittel 20 Kisten.",true,"5 % = 1 von 20."],["Zwei Kisten mit je 10 % Drop-Rate ergeben genau 20 % Chance auf mindestens einen Skin.",false,"Beide Kisten könnten den Skin bringen – es sind etwas weniger als 20 %."],["Lootboxen sind ein Zufallsexperiment.",true,"Das Ergebnis ist nicht vorhersagbar."],["Wenn ein Freund den Skin in der ersten Kiste bekommt, ist die Drop-Rate hoch.",false,"Ein einzelner Glücksfall sagt nichts über die Drop-Rate."]];
+function gm3(lv,i){const t=typ(i,5),p=pick([1,2,4,5,10]),K=pick([0.5,1,2]);
+  if(t===0){const n=pick([100,200,300,500]),spiel=pick(["In deinem Lieblingsspiel","Bei EA FC","Bei Brawl Stars"]);
+    return Object.assign(num(`${spiel} hat ein legendärer Skin eine Drop-Rate von ${p} %. Du öffnest ${n} Kisten.<br>Wie viele legendäre Skins bekommst du im Mittel?`,n*p/100,"",`${p} % von ${n} = ${n*p/100}`),{kat:"a"});}
+  if(t===1)return Object.assign(num(`Lootbox: Drop-Rate für den seltenen Skin ${p} %.<br>Wie viele Kisten musst du im Mittel öffnen, bis du ihn einmal bekommst?`,100/p,"",`${p} % heißt ${p} von 100 → im Mittel 1 von ${100/p} Kisten`),{kat:"k"});
+  if(t===2)return Object.assign(num(`Eine Kiste kostet ${dez(K)} €. Drop-Rate des seltenen Skins: ${p} %.<br>Wie viel Euro gibst du im Mittel aus, bis du ihn hast?`,100/p*K,"€",`Im Mittel ${100/p} Kisten · ${dez(K)} € = ${dez(100/p*K)} €`),{kat:"c"});
+  if(t===3){const [a,w,ex]=pick(LOOT_AUSSAGEN);return Object.assign(mc(`Stimmt das?<br><b>„${a}“</b>`,"",w?"stimmt":"stimmt nicht",[w?"stimmt nicht":"stimmt"],ex),{kat:"s"});}
+  const preis=pick([5,8,10,15]),k=pick([1,2]),q=pick([5,10,20]),loot=100/q*k,r=loot<preis?"die Lootboxen":loot>preis?"der Shop":"beides gleich";
+  return Object.assign(mc(`Den Skin gibt es im Shop für ${preis} €. Oder du kaufst Kisten für je ${k} € mit ${q} % Drop-Rate.<br>Was ist im Mittel günstiger?`,"",r,["die Lootboxen","der Shop","beides gleich"],`Im Mittel ${100/q} Kisten · ${k} € = ${loot} € gegenüber ${preis} € im Shop${loot>preis?" – und beim Shop ist der Skin sicher!":""}`),{kat:"v"});}
+
 const CSS2=document.createElement("style");CSS2.textContent=".tab{border-collapse:collapse;margin:8px 0;background:#fff;color:#000}.tab th,.tab td{border:1px solid #000;padding:4px 10px;text-align:center}.tab th{background:#eee}.fin2 input{text-align:center}";document.head.appendChild(CSS2);
 
-const MASTER=[]; /* Inhalt des Master-Levels wird später festgelegt */
+const MASTER=[{id:"m1",nr:"M1",name:"Umfrage rückwärts",gen:gm1,runde:5},{id:"m2",nr:"M2",name:"Faire Gewinnspiele",gen:gm2,runde:5},{id:"m3",nr:"M3",name:"Lootbox-Check",gen:gm3,runde:5}];
 const masterSichtbar=()=>MASTER.length>0&&(S.lehrer||stars("m")>=3);
 const mfertig=id=>!!S.mcredit[id];
 function masterOffen(sp){if(S.lehrer)return true;if(stars("m")<3)return false;const i=MASTER.indexOf(sp);return MASTER.slice(0,i).every(t=>mfertig(t.id));}
@@ -674,7 +784,7 @@ function masterEnde(){
   if(neu)muenzFlug(()=>{mzahl.textContent=S.muenzen;muenzer.classList.add("puls");setTimeout(()=>muenzer.classList.remove("puls"),450);});
 }
 
-const BOSS={id:"m",name:"Endgegner",gen:lv=>{const t=pick(ALLE);return t.gen(Math.min(2,1+lv));}};
+const BOSS={id:"m",name:"Endgegner",gen:lv=>{const t=pick(ALLE.filter(t=>!t.nurLH1));return t.gen(Math.min(2,1+lv));}};
 
 /* ================= Ansichten ================= */
 const app=document.getElementById("app"), zahlEl=document.getElementById("zahl"), zaehler=document.getElementById("zaehler"), mzahl=document.getElementById("mzahl"), muenzer=document.getElementById("muenzer");
@@ -705,7 +815,7 @@ function home(){
     h+=`<section class="lv ${L.spiele.some(offen)?"aktiv":"zu"}"><div class="badge">${L.nr}</div><div class="lvkopf"><div><div class="tag">LEVEL ${L.nr}</div><h2>${L.name}</h2></div>
       <div class="zahl">${STERN(true)} ${hat} von ${max} Sternen</div></div><div class="bahn"><div class="linie" style="right:${(4-Math.min(4,n))*25+12.5}%"><i style="width:${fill}%"></i></div>`;
     for(const s of L.spiele){const o=offen(s), st=stars(s.id), cls=!o?"zu":st>=1?"fertig":"jetzt";
-      h+=`<div class="node ${cls}"><button class="kreis" data-play="${s.id}" ${o?"":"disabled"} aria-label="${s.name}${o?"":" (gesperrt)"}">${o?s.nr:"🔒"}</button><b>${s.name}</b>
+      h+=`<div class="node ${cls}"><button class="kreis" data-play="${s.id}" ${o?"":"disabled"} aria-label="${s.name}${o?"":" (gesperrt)"}">${o?s.nr:"🔒"}</button><b>${s.name}</b>${s.nurLH1?'<span class="lh1">Nur für LH1</span>':""}
         ${cls==="jetzt"?`<button class="btn" data-play="${s.id}">▶ Spielen</button>`:`<div class="sterne">${reihe(st)}</div>`}${(S.bonus[s.id]||0)?`<span class="bonus" title="Bonussterne">+${S.bonus[s.id]} Bonus</span>`:""}</div>`;}
     h+=`</div></section>`;
   }
