@@ -194,7 +194,11 @@ const LEVELS=[
   {nr:2,name:"Vom Ausprobieren zur Wahrscheinlichkeit",spiele:[
     {id:"2a",nr:"2-1",name:"Häufigkeiten",gen:g2a},
     {id:"2b",nr:"2-2",name:"Viele Versuche",gen:g2b},
-    {id:"2c",nr:"2-3",name:"Schätzen",gen:g2c}]},{nr:3,name:"kommt bald"},{nr:4,name:"kommt bald"},{nr:5,name:"kommt bald"}];
+    {id:"2c",nr:"2-3",name:"Schätzen",gen:g2c}]},
+  {nr:3,name:"Laplace-Wahrscheinlichkeiten",spiele:[
+    {id:"3a",nr:"3-1",name:"Laplace oder nicht?",gen:g3a},
+    {id:"3b",nr:"3-2",name:"P berechnen",gen:g3b},
+    {id:"3c",nr:"3-3",name:"Gegenereignis & Sachaufgaben",gen:g3c}]},{nr:4,name:"kommt bald"},{nr:5,name:"kommt bald"}];
 const ALLE_LEVEL_DA=false; /* auf true setzen, wenn alle Level gebaut sind */
 const ALLE=LEVELS.flatMap(l=>l.spiele||[]);
 const BONUS_PRO_MUENZE=5, HTML=true, STD_EINHEIT="";
@@ -444,7 +448,109 @@ function g2c(lv,i){const t=typ(i,3);
   let p,E;if(lv===0){p=pick([.1,.2,.25,.5]);E=pick([5,10,20]);}else if(lv===1){p=pick([.05,.1,.2,.25]);E=pick([2,3,4,5,10]);}else{p=pick([.02,.04,.05,.125]);E=pick([1,2,3,5]);}
   const n=rund(E/p);if(!Number.isInteger(n))return g2c(lv,null);
   const q=lv===2?`P(legendär) ≈ ${proz(p)}. Wie viele Lootboxen muss man ungefähr öffnen, um ${E} legendäre Item${E>1?"s":""} zu erwarten?`:`P ≈ ${lv===0?dez(p):proz(p)}. Wie viele Versuche braucht man ungefähr für ${E} Treffer?`;
-  return Object.assign(num(q,n,"",`n · ${dez(p)} ≈ ${E} → n ≈ ${E} ÷ ${dez(p)} = ${n}. Probe: ${n} · ${dez(p)} = ${E}.`),{kat:String(n)});}
+  return Object.assign(num(q,n,"",`n · ${dez(p)} ≈ ${E} → n ≈ ${E} : ${dez(p)} = ${n}. Probe: ${n} · ${dez(p)} = ${E}.`),{kat:String(n)});}
+
+
+/* ================= Level 3: Laplace-Wahrscheinlichkeiten ================= */
+const GOLD3="#FFC107";
+/* Rad mit n gleichen Feldern, k davon gold (Gewinn), gleichmäßig verteilt */
+function goldRad(n,k){const g=new Set();for(let i=0;i<k;i++)g.add(Math.round(i*n/k));return radSvg(Array.from({length:n},(_,i)=>[g.has(i)?GOLD3:(i%2?"#E3F2FD":"#ffffff"),""]),74,10);}
+function pForm(q,svg,z,n,ex,kat){return{q,svg,form:`<span class="mform">P = <span class="fr fin2"><span><input class="fx" style="width:3.2em" inputmode="numeric" autocomplete="off" aria-label="Zähler"></span><span><input class="fx" style="width:3.2em" inputmode="numeric" autocomplete="off" aria-label="Nenner"></span></span></span><div class="mhilf">Jeder gleichwertige Bruch zählt.</div>`,
+  check:v=>{const a=zahl(v[0]),b=zahl(v[1]),ok=!isNaN(a)&&!isNaN(b)&&b!==0&&Math.abs(a/b-z/n)<1e-9;return[ok,ok];},loes:z+"/"+n,ex,kat:kat||(z+"/"+n)};}
+const LAP="Laplace-Experiment", NLAP="kein Laplace-Experiment";
+const L_JA=[ /* [Text, ab Stufe] */
+  ["Eine Münze werfen",0],["Einen normalen Würfel werfen",0],["Ein Los aus 20 gut gemischten Losen ziehen",0],["Ein Glücksrad mit 4 gleich großen Feldern (1 bis 4) drehen",0],
+  ["Die Shuffle-Funktion wählt einen von 30 Songs",1],["Eine Karte aus einem gemischten Skatblatt ziehen",1],["Ein Glücksrad mit 8 gleich großen Feldern drehen",1],["Eine Pyramide mit den Zahlen 1 bis 4 werfen",1],["Das Handy wählt eine Zufallszahl von 1 bis 100",1],
+  ["Glücksrad mit 6 gleich großen Feldern, abwechselnd rot und blau – Ergebnis ist die Farbe",2],["Würfel mit den Zahlen 1, 1, 2, 2, 3, 3 – Ergebnis ist die Zahl",2],["Digitaler Würfel im Spiel: Bei 6000 Würfen kam jede Zahl ungefähr 1000-mal",2]];
+const L_NEIN=[
+  ["Einen Lego-Stein werfen: Noppen oben, unten oder Seite",0],["Eine Reißzwecke werfen",0],["Ein Glücksrad mit einem riesigen roten und zwei kleinen Feldern drehen",0],
+  ["Elfmeter: Tor oder kein Tor",1],["Einen Kronkorken werfen",1],["Wetter morgen: Regen oder kein Regen",1],["Der Bus kommt pünktlich oder zu spät",1],
+  ["Würfel mit den Zahlen 1, 1, 2, 3, 4, 5 – Ergebnis ist die Zahl",2],["Glücksrad mit 4 gleich großen Feldern rot, rot, blau, gelb – Ergebnis ist die Farbe",2],["Ein Lego-Stein hat 6 Seiten. Gezählt wird, welche Seite oben liegt.",2]];
+const BEHAUPT=[ /* [Behauptung, richtige Antwort, falsche Antworten] */
+  ["Der Lego-Stein hat 6 Seiten, also ist P(Noppen oben) = 1/6.","Nein, die Seiten sind nicht gleich wahrscheinlich.",["Ja, denn es gibt 6 Seiten.","Nein, es ist 1/2."]],
+  ["Beim Elfmeter gibt es Tor oder kein Tor, also ist P(Tor) = 1/2.","Nein, Tor und kein Tor sind nicht gleich wahrscheinlich.",["Ja, denn es gibt 2 Ergebnisse.","Nein, es ist 1/3."]],
+  ["Morgen regnet es oder nicht, also ist P(Regen) = 50 %.","Nein, Regen und kein Regen sind nicht gleich wahrscheinlich.",["Ja, denn es gibt 2 Ergebnisse.","Nein, es ist 30 %."]],
+  ["Auf dem Würfel stehen 1, 1, 2, 3, 4, 5. Also ist P(1) = 1/6.","Nein, die 1 ist auf 2 Seiten, also P(1) = 2/6.",["Ja, denn jede Zahl hat P = 1/6.","Nein, es ist 1/5."]],
+  ["Das Rad hat die Felder rot, rot, blau, gelb (gleich groß). Also ist P(rot) = 1/3.","Nein, rot hat 2 von 4 Feldern, also P(rot) = 2/4.",["Ja, denn es gibt 3 Farben.","Nein, es ist 1/4."]]];
+/* 3-1 Laplace oder nicht? – Typen: Laplace ja/nein · P eines Ergebnisses · Begründung wählen
+   0★ Münze, Würfel, Lego · 1★ Glücksräder, Lose, Alltag · 2★ Farben-Falle, digitale Würfel, „6 Seiten“-Falle */
+function g3a(lv,i){const t=typ(i,3);
+  if(t===0){const ja=rnd(0,1),L=(ja?L_JA:L_NEIN).filter(x=>lv===2?x[1]>=1:x[1]<=lv),e=pick(L)[0];
+    const ex=ja?`Alle Ergebnisse sind gleich wahrscheinlich. Also ist es ein Laplace-Experiment.`:`Die Ergebnisse sind nicht gleich wahrscheinlich. Also ist es kein Laplace-Experiment. Die Wahrscheinlichkeit kann man nur aus vielen Versuchen schätzen.`;
+    return Object.assign(mc(`Ist das ein Laplace-Experiment?<br><b>${e}</b>`,"",ja?LAP:NLAP,[ja?NLAP:LAP],ex),{kat:e});}
+  if(t===1){
+    if(lv===0){const a=rnd(0,2);
+      if(a===0)return pForm(`Eine Münze wird geworfen. Gib P(Wappen) als Bruch an.`,"",1,2,`2 gleich wahrscheinliche Ergebnisse → P(Wappen) = ${fr(1,2)}`,"m");
+      if(a===1){const z=rnd(1,6);return pForm(`Ein Würfel wird geworfen. Gib P(${z}) als Bruch an.`,"",1,6,`6 gleich wahrscheinliche Ergebnisse → P(${z}) = ${fr(1,6)}`,"w");}
+      const n=pick([4,5,8,10]),z=rnd(1,n);return pForm(`Das Glücksrad hat ${n} gleich große Felder. Gib P(${z}) als Bruch an.`,radZahlen(n),1,n,`${n} gleich wahrscheinliche Ergebnisse → P(${z}) = ${fr(1,n)}`,"r"+n);}
+    if(lv===1){const a=rnd(0,2);
+      if(a===0){const n=pick([20,25,40,50]),z=rnd(1,n);return pForm(`In der Lostrommel liegen die Lose 1 bis ${n}. Gib P(Los Nr. ${z}) als Bruch an.`,"",1,n,`${n} Lose → P = ${fr(1,n)}`,"l"+n);}
+      if(a===1)return pForm(`Du ziehst eine Karte aus einem gemischten Skatblatt mit 32 Karten. Gib P(Herz-König) als Bruch an.`,"",1,32,`32 gleich wahrscheinliche Karten → P = ${fr(1,32)}`,"s");
+      const n=pick([12,15,24,30]);return pForm(`Die Playlist hat ${n} Songs. Der Zufallsmodus wählt den ersten Song. Gib P(dein Lieblingssong) als Bruch an.`,"",1,n,`${n} Songs → P = ${fr(1,n)}`,"p"+n);}
+    const n=pick([4,5,10,20,25,50]),a=rnd(0,1);
+    return Object.assign(num(a?`Eine Lostrommel enthält ${n} gut gemischte Lose. Gib P(ein bestimmtes Los) in Prozent an.`:`Ein Glücksrad hat ${n} gleich große Felder. Gib P(ein bestimmtes Feld) in Prozent an.`,100/n,"%",`P = ${fr(1,n)} = ${fr(100/n,100)} = ${dez(100/n)} %`),{kat:"%"+n});}
+  if(lv<2){const ja=rnd(0,1),L=(ja?L_JA:L_NEIN).filter(x=>x[1]<=lv),e=pick(L)[0];
+    const R=ja?"Alle Ergebnisse sind gleich wahrscheinlich.":"Die Ergebnisse sind nicht gleich wahrscheinlich.";
+    return Object.assign(mc(`<b>${e}</b><br>Das ist ${ja?"ein":"kein"} Laplace-Experiment. Warum?`,"",R,[ja?"Die Ergebnisse sind nicht gleich wahrscheinlich.":"Alle Ergebnisse sind gleich wahrscheinlich.","Es gibt nur ein Ergebnis.","Es gibt genau 6 Ergebnisse."],ja?"Laplace heißt: alle Ergebnisse gleich wahrscheinlich.":"Laplace braucht gleich wahrscheinliche Ergebnisse – das ist hier nicht so."),{kat:e});}
+  const B=pick(BEHAUPT);
+  return Object.assign(mc(`Der Fuchs behauptet: <b>„${B[0]}“</b><br>Hat er recht?`,"",B[1],B[2],B[1]),{kat:B[0]});}
+
+/* Ereignisse bei Losen 1 … n */
+function losEreignis(n,lv){const O=Array.from({length:n},(_,i)=>i+1);const L=[];
+  [2,4,5,10].forEach(d=>{if(n%d===0)L.push({t:`durch ${d} teilbar`,f:x=>x%d===0});});
+  L.push({t:`größer als ${n-pick([2,3,4,5])}`,f:null});
+  if(lv>=1){const z=rnd(1,9);L.push({t:`Endziffer ${z}`,f:x=>x%10===z});if(n%3===0)L.push({t:"durch 3 teilbar",f:x=>x%3===0});}
+  if(lv===2){L.push({t:"Quadratzahl",f:x=>Number.isInteger(Math.sqrt(x))});L.push({t:"zweistellig und gerade",f:x=>x>=10&&x%2===0});}
+  const e=pick(L);if(!e.f){const k=+e.t.match(/\d+/)[0];e.f=x=>x>k;}e.A=O.filter(e.f);return e;}
+/* 3-2 P berechnen – Typen: günstige zählen · P als Bruch · P in Prozent
+   0★ Würfel, Rad mit 10/20 Feldern · 1★ Lose mit Teilbarkeit/Endziffer · 2★ Drittel/Sechstel/Achtel, Vergleich */
+function g3b(lv,i){const t=typ(i,3);
+  if(t===0){
+    if(lv===0){if(rnd(0,1)){const e=ereignis(WUERFEL,0);return Object.assign(num(`Ein Würfel wird geworfen. A := „${e.t}“.<br>Wie viele günstige Ergebnisse gibt es?`,e.A.length,"",`A = ${menge(e.A)} → ${e.A.length} günstige Ergebnisse`),{kat:e.t});}
+      const n=pick([10,20]),k=rnd(2,n/2);return Object.assign(num(`Das Glücksrad hat ${n} gleich große Felder. Goldene Felder gewinnen.<br>Wie viele günstige Ergebnisse für „Gewinn“ gibt es?`,k,"",`Zähle die goldenen Felder: ${k}.`,goldRad(n,k)),{kat:"g"+n+k});}
+    const n=pick(lv===1?[20,30,40,50]:[24,36,48,60]),e=losEreignis(n,lv);
+    return Object.assign(num(`Lose 1 bis ${n}. A := „${e.t}“.<br>Wie viele günstige Ergebnisse gibt es?`,e.A.length,"",`A = ${menge(e.A)} → ${e.A.length} günstige Ergebnisse`),{kat:n+e.t});}
+  if(t===1){
+    if(lv===0){if(rnd(0,1)){const e=ereignis(WUERFEL,0);return pForm(`Ein Würfel wird geworfen. A := „${e.t}“.<br>Gib P(A) als Bruch an.`,"",e.A.length,6,`A = ${menge(e.A)} → P(A) = ${fr(e.A.length,6)}`,e.t);}
+      const n=pick([10,20]),k=rnd(1,n/2);return pForm(`Das Glücksrad hat ${n} gleich große Felder. Goldene Felder gewinnen.<br>Gib P(Gewinn) als Bruch an.`,goldRad(n,k),k,n,`${k} günstige von ${n} möglichen → P = ${fr(k,n)}`,"g"+n+k);}
+    if(lv===1){const n=pick([20,30,40,50]),e=losEreignis(n,1);return pForm(`Lose 1 bis ${n}. A := „${e.t}“.<br>Gib P(A) als Bruch an.`,"",e.A.length,n,`A = ${menge(e.A)} → P(A) = ${fr(e.A.length,n)}`,n+e.t);}
+    const o=pick(OM.slice(1)),e=ereignis(o,2);return pForm(`${o.ex} A := „${e.t}“.<br>Gib P(A) als Bruch an.`,bild(o),e.A.length,o.n,`A = ${menge(e.A)} → P(A) = ${fr(e.A.length,o.n)}`,o.n+e.t);}
+  if(lv===0){const n=pick([4,5,10,20]),k=rnd(1,n-1);return Object.assign(num(`Das Glücksrad hat ${n} gleich große Felder. Goldene Felder gewinnen.<br>Gib P(Gewinn) in Prozent an.`,k*100/n,"%",`P = ${fr(k,n)} = ${fr(k*100/n,100)} = ${dez(k*100/n)} %`,goldRad(n,k)),{kat:"p"+n+k});}
+  if(lv===1){let n,e;for(let j=0;j<40;j++){n=pick([20,25,50]);e=losEreignis(n,1);if(Number.isInteger(e.A.length*100/n))break;}
+    return Object.assign(num(`Lose 1 bis ${n}. A := „${e.t}“.<br>Gib P(A) in Prozent an.`,e.A.length*100/n,"%",`A = ${menge(e.A)} → P(A) = ${fr(e.A.length,n)} = ${fr(e.A.length*100/n,100)} = ${dez(e.A.length*100/n)} %`),{kat:n+e.t});}
+  if(rnd(0,1)){const e=ereignis(WUERFEL,2),p=Math.round(e.A.length/6*100);
+    return Object.assign(num(`Ein Würfel wird geworfen. A := „${e.t}“.<br>Gib P(A) in Prozent an (auf ganze Prozent gerundet).`,p,"%",`P(A) = ${fr(e.A.length,6)} ≈ ${p} %`),{kat:"w"+e.t});}
+  let a,b,c,d;do{a=rnd(1,5);b=pick([8,10,12,20]);c=rnd(1,5);d=pick([4,5,6,10,25]);}while(Math.abs(a/b-c/d)<.03||a>=b||c>=d);
+  const r=a/b>c/d?"Rad A":"Rad B";
+  return Object.assign(mc(`Rad A hat ${b} gleich große Felder, ${a} davon gewinnen. Rad B hat ${d} gleich große Felder, ${c} davon gewinnen. Wo ist die Gewinnchance größer?`,"",r,[r==="Rad A"?"Rad B":"Rad A","bei beiden gleich"],`Rad A: ${fr(a,b)} ≈ ${Math.round(a/b*100)} %, Rad B: ${fr(c,d)} ≈ ${Math.round(c/d*100)} %. Es zählt der Anteil, nicht die Anzahl der Gewinnfelder.`),{kat:r});}
+
+const SKATF=[["Herz",8],["eine rote Karte",16],["ein Ass",4],["ein Bube, eine Dame oder ein König",12],["Kreuz oder Pik",16],["kein Ass",28],["eine Zehn",4],["keine Herzkarte",24]];
+/* 3-3 Gegenereignis & Sachaufgaben – Typen: P(Ā) · Tombola/Karten · erwartete Anzahl
+   0★ runde Werte · 1★ Skatblatt, Gewinnklassen · 2★ rückwärts, mehrere Gewinnklassen */
+function g3c(lv,i){const t=typ(i,3);
+  if(t===0){
+    if(lv===0){const p=pick([10,15,20,25,30,40,45,60,70,75,80,90]);
+      return Object.assign(num(`P(A) = ${p} %. Wie groß ist P(Ā)?`,100-p,"%",`P(Ā) = 100 % − ${p} % = ${100-p} %`),{kat:"a"+p});}
+    if(lv===1){const F=pick([[1,4],[3,10],[2,5],[1,5],[7,10],[3,20],[1,20]]);
+      return Object.assign(num(`P(A) = ${fr(F[0],F[1])}. Wie groß ist P(Ā) in Prozent?`,100-F[0]*100/F[1],"%",`P(A) = ${fr(F[0]*100/F[1],100)} = ${dez(F[0]*100/F[1])} % → P(Ā) = 100 % − ${dez(F[0]*100/F[1])} % = ${dez(100-F[0]*100/F[1])} %`),{kat:"b"+F});}
+    let n,e;for(let j=0;j<40;j++){n=pick([20,25,50]);e=losEreignis(n,2);if(Number.isInteger(e.A.length*100/n)&&e.A.length>0)break;}
+    return Object.assign(num(`Lose 1 bis ${n}. A := „${e.t}“.<br>Berechne P(Ā) in Prozent.`,100-e.A.length*100/n,"%",`A = ${menge(e.A)} → P(A) = ${fr(e.A.length,n)} = ${dez(e.A.length*100/n)} % → P(Ā) = ${dez(100-e.A.length*100/n)} %`),{kat:n+e.t});}
+  if(t===1){
+    if(lv===0){const n=pick([100,200,400]),g=pick([10,20,25,40,50])*n/100;
+      return Object.assign(num(`Bei der Tombola gibt es ${n} Lose, ${g} davon gewinnen.<br>Wie groß ist P(Gewinn) in Prozent?`,g*100/n,"%",`P = ${fr(g,n)} = ${fr(g*100/n,100)} = ${dez(g*100/n)} %`),{kat:"t"+n+g});}
+    if(lv===1){if(rnd(0,2)){const S=pick(SKATF);return Object.assign(num(`Du ziehst eine Karte aus dem gemischten Skatblatt (32 Karten). Wie groß ist die Wahrscheinlichkeit für ${S[0]}? Gib sie in Prozent an.`,S[1]*100/32,"%",`${S[1]} günstige von 32 Karten → P = ${fr(S[1],32)} = ${dez(S[1]*100/32)} %`),{kat:S[0]});}
+      const n=pick([200,300,400]),h=pick([5,10])*n/100,k=pick([15,20])*n/100,ni=n-h-k;
+      return Object.assign(num(`Bei der Schulfest-Tombola gibt es ${n} Lose: ${h} Hauptpreise, ${k} Kleinpreise, der Rest sind Nieten.<br>Wie groß ist P(Niete) in Prozent?`,ni*100/n,"%",`Nieten: ${n} − ${h} − ${k} = ${ni} → P = ${fr(ni,n)} = ${dez(ni*100/n)} %. Oder: P(Gewinn) = ${dez((h+k)*100/n)} % → P(Niete) = 100 % − ${dez((h+k)*100/n)} %`),{kat:"k"+n+h});}
+    const n=pick([100,150,200,250,300]),p=pick([10,20,25,30,40]);
+    return Object.assign(num(`Eure Klasse verkauft beim Schulfest ${n} Lose. Die Gewinnchance soll ${p} % betragen.<br>Wie viele Gewinnlose braucht ihr?`,n*p/100,"",`${p} % von ${n} Losen: ${fr(p,100)} · ${n} = ${dez(n*p/100)} Gewinnlose`),{kat:"r"+n+p});}
+  if(lv===0){if(rnd(0,1)){const n=pick([60,120,300,600]);return Object.assign(num(`Du würfelst ${n}-mal. Wie viele Sechsen erwartest du ungefähr?`,n/6,"",`P(6) = ${fr(1,6)} → ungefähr ${fr(1,6)} · ${n} = ${n/6} Sechsen`),{kat:"w"+n});}
+    const n=pick([50,100,200,500]);return Object.assign(num(`Du wirfst eine Münze ${n}-mal. Wie oft erwartest du ungefähr Wappen?`,n/2,"",`P(Wappen) = ${fr(1,2)} → ungefähr ${n/2}-mal`),{kat:"m"+n});}
+  if(lv===1){let n,k,m;do{n=pick([4,5,8,10,20]);k=rnd(1,n-1);m=pick([40,80,100,200]);}while(!Number.isInteger(k*m/n));
+    return Object.assign(num(`Das Glücksrad hat ${n} gleich große Felder. Goldene Felder gewinnen. Es wird ${m}-mal gedreht.<br>Wie viele Gewinne erwartest du ungefähr?`,k*m/n,"",`P(Gewinn) = ${fr(k,n)} → ungefähr ${fr(k,n)} · ${m} = ${k*m/n} Gewinne`,goldRad(n,k)),{kat:"e"+n+k+m});}
+  const a=rnd(0,1);
+  if(a){const E=pick([20,25,50,100]);return Object.assign(num(`Wie oft musst du ungefähr würfeln, um ${E} Sechsen zu erwarten?`,E*6,"",`P(6) = ${fr(1,6)} → ${E} · 6 = ${E*6} Würfe. Probe: ${fr(1,6)} · ${E*6} = ${E}`),{kat:"x"+E});}
+  const L=pick([2,3,4,5]);
+  return Object.assign(num(`Eine Lootbox enthält eines von 50 gleich wahrscheinlichen Items, 2 davon sind legendär. Wie viele Lootboxen musst du ungefähr öffnen, um ${L} legendäre Items zu erwarten?`,L*25,"",`P(legendär) = ${fr(2,50)} = ${fr(1,25)} → ${L} · 25 = ${L*25} Lootboxen`),{kat:"y"+L});}
 
 const CSS2=document.createElement("style");CSS2.textContent=".tab{border-collapse:collapse;margin:8px 0;background:#fff;color:#000}.tab th,.tab td{border:1px solid #000;padding:4px 10px;text-align:center}.tab th{background:#eee}.fin2 input{text-align:center}";document.head.appendChild(CSS2);
 
