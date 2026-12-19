@@ -1,0 +1,753 @@
+<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Probearbeit Wahrscheinlichkeit</title>
+<meta name="claude:search" content="Probeklassenarbeit zu Zufall und Wahrscheinlichkeit für Klasse 7 in drei Anspruchsniveaus: Ergebnismengen, relative Häufigkeit, Laplace, zweistufige Experimente, faire Spiele. Schüler schreiben auf Zeit, korrigieren Rechenwege selbst und bekommen eine Notenprognose mit Übungsempfehlungen. Jahrmarkt-Design.">
+<link rel="apple-touch-icon" href="https://frauklugmann.github.io/trainer/apple-touch-icon.png">
+<style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}
+/* Layout: Levelspiel auf dem Jahrmarkt am Abend. Startseite = Level-Pfad, Spielfeld = weiße Aufgabenkarte, Sterne fliegen zum Zähler oben */
+:root{
+  color-scheme:dark;
+  --nacht1:#1f1036; --nacht2:#341544; --nacht3:#4e1f33;
+  --text:#ffffff; --leise:#e2c6ee; --glas:rgba(255,255,255,.08); --glasrand:rgba(255,255,255,.2);
+  --gold:#ffd54a; --goldd:#f29a00; --gruen:#00a97e; --gruend:#00694e;
+  --karte:#ffffff; --tinte:#111111; --ok:#1b7a3e; --okbg:#e3f5e9; --err:#b3261e; --errbg:#fdecea;
+  --font:Arial,"Liberation Sans",Helvetica,sans-serif;
+}
+*{box-sizing:border-box}
+html{background:var(--nacht1)}
+body{margin:0;min-height:100vh;color:var(--text);font-family:var(--font);font-size:18px;line-height:1.45;
+  background:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px) 0 0/34px 34px,linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px) 0 0/34px 34px,radial-gradient(700px 380px at 85% -5%,rgba(255,150,60,.38) 0%,transparent 60%),radial-gradient(600px 360px at 5% 105%,rgba(255,80,140,.25) 0%,transparent 60%),linear-gradient(180deg,var(--nacht1) 0%,var(--nacht2) 55%,var(--nacht3) 100%);background-attachment:fixed;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:18px 28px}
+#himmel{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+.wrap{position:relative;z-index:1;max-width:1000px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.schule{font-size:.75rem;letter-spacing:.14em;color:var(--leise)}
+.zurueck{display:inline-block;margin:0 0 8px;padding:6px 14px;border-radius:999px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35);color:#fff;font-weight:700;font-size:.9rem;text-decoration:none;backdrop-filter:blur(6px)}
+.zurueck:hover{background:rgba(255,255,255,.26)}
+h1{margin:2px 0 0;font-size:clamp(1.7rem,4.5vw,2.5rem);line-height:1.1}
+h1 span{color:var(--gold)}
+.zaehler{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.1);border:1.5px solid rgba(255,255,255,.25);border-radius:999px;padding:7px 16px;font-weight:700;font-size:1.2rem;font-variant-numeric:tabular-nums;transition:transform .25s}
+.zaehler svg{width:28px;height:28px}
+.zaehlwerk{display:flex;gap:10px;flex-wrap:wrap}
+.bonus{display:inline-flex;align-items:center;gap:3px;font-size:.85rem;font-weight:700;color:#1b2559;background:#ffe98a;border-radius:999px;padding:2px 9px}
+.topf{display:flex;align-items:center;gap:6px;justify-content:center;color:#1b2559;font-size:.95rem}
+.topf i{width:16px;height:16px;border-radius:50%;border:2px solid #f2a900;display:inline-block}
+.topf i.voll{background:#ffd23f}
+.topf svg{width:30px;height:30px}
+.mflug{position:fixed;left:50%;top:45%;width:200px;height:200px;margin:-100px 0 0 -100px;z-index:50;pointer-events:none;perspective:600px}
+.mflug svg{width:100%;height:100%;filter:drop-shadow(0 0 22px rgba(255,213,74,.9))}
+.zaehler.puls{transform:scale(1.25);box-shadow:0 0 30px rgba(255,213,74,.7)}
+.sub{color:#f1e2f6;margin:0}
+#app{display:flex;flex-direction:column;gap:18px}
+/* Level-Pfad */
+.levels{position:relative;display:flex;flex-direction:column;gap:20px;padding-left:66px}
+.levels:before{content:"";position:absolute;left:28px;top:36px;bottom:36px;border-left:4px dashed rgba(255,255,255,.25)}
+.lv{position:relative;border-radius:20px;padding:16px 20px;background:var(--glas);border:1.5px solid var(--glasrand)}
+.lv .badge{position:absolute;left:-66px;top:14px;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:1.5rem;background:#5a2f74;border:3px solid rgba(255,255,255,.35)}
+.lv.aktiv{background:linear-gradient(135deg,rgba(255,213,74,.16),rgba(0,169,126,.14));border:2px solid var(--gold);box-shadow:0 0 40px rgba(255,213,74,.22)}
+.lv.aktiv .badge{background:var(--gold);color:#1b2559;border-color:#fff}
+.lv.zu{opacity:.62}
+.lvkopf{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.tag{font-size:.8rem;letter-spacing:.18em;color:var(--gold);font-weight:700}
+.lvkopf h2{margin:2px 0 0;font-size:1.45rem;text-wrap:balance}
+.lv.zu h2{color:#e6d3ef}
+.klein{font-size:.85rem;color:var(--leise)}
+.zahl{display:flex;align-items:center;gap:6px;color:#f5eafa;font-size:.95rem}
+.zahl svg{width:20px;height:20px}
+.bahn{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:16px}
+.bahn .linie{position:absolute;left:12.5%;right:12.5%;top:41px;height:6px;border-radius:3px;background:rgba(255,255,255,.2)}
+.bahn .linie i{display:block;height:100%;border-radius:3px;background:var(--gold)}
+.node{position:relative;display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center;min-width:0}
+.kreis{width:88px;height:88px;border-radius:50%;display:grid;place-items:center;font-size:1.6rem;font-weight:800;background:#5a2f74;border:4px solid rgba(255,255,255,.3);color:#fff;padding:0;cursor:pointer}
+.node.fertig .kreis{background:radial-gradient(circle at 35% 30%,#ffe98a,#f5b400);color:#5a3b00;border-color:#fff3c4}
+.node.jetzt .kreis{background:#fff;color:#1b2559;border-color:var(--gold);box-shadow:0 0 0 8px rgba(255,213,74,.25),0 0 30px rgba(255,213,74,.7);animation:puls 2s ease-in-out infinite}
+.node.zu .kreis{background:#3a1d4e;color:#a98bbd;cursor:not-allowed}
+@keyframes puls{50%{box-shadow:0 0 0 14px rgba(255,213,74,.12),0 0 40px rgba(255,213,74,.9)}}
+.node b{font-size:1rem}
+.lh1{display:inline-block;margin:2px 0 4px;padding:1px 8px;border-radius:999px;background:#C62828;color:#fff;font-size:.75rem;font-weight:800}
+.sterne{display:flex;gap:3px}
+.sterne svg{width:28px;height:28px}
+.btn{font:inherit;cursor:pointer;border:0;background:var(--gruen);color:#fff;font-weight:800;font-size:1rem;border-radius:999px;padding:9px 22px;box-shadow:0 5px 0 var(--gruend);touch-action:manipulation}
+.btn:active{transform:translateY(3px);box-shadow:0 2px 0 var(--gruend)}
+.btn.hell{background:rgba(255,255,255,.14);box-shadow:0 5px 0 rgba(0,0,0,.35)}
+.btn.gold{background:var(--gold);color:#1b2559;box-shadow:0 5px 0 #b88a00}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.boss{background:linear-gradient(135deg,rgba(220,60,60,.22),rgba(255,213,74,.10));border:1.5px dashed rgba(255,120,120,.7)}
+.boss .badge{background:#7a1f2b}
+.boss.aktiv{border:2px solid #ff7a7a;box-shadow:0 0 40px rgba(255,90,90,.3)}
+.boss.aktiv .badge{background:#d23a3a;color:#fff}
+.bossrow{display:flex;align-items:center;gap:16px;margin-top:12px;flex-wrap:wrap}
+details{border:1.5px dashed var(--glasrand);border-radius:12px;padding:8px 14px;color:var(--leise)}
+summary{cursor:pointer}
+.lehrer{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px}
+input[type=text]{font:inherit;border:2px solid var(--glasrand);background:rgba(0,0,0,.25);color:#fff;border-radius:10px;padding:8px 12px;width:12em;max-width:100%}
+.msg{font-size:.9rem}
+/* Spielfeld */
+.bar{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center}
+.bar .titel{font-weight:700}
+.bar .titel small{display:block;font-weight:400;color:var(--leise);font-size:.85rem}
+.dots{display:flex;gap:6px;flex-wrap:wrap}
+.dot{width:18px;height:18px;border-radius:50%;border:2px solid rgba(255,255,255,.35)}
+.dot.ok{background:#3fd08a;border-color:#3fd08a} .dot.err{background:#ff6b6b;border-color:#ff6b6b} .dot.now{border-color:var(--gold);box-shadow:0 0 10px var(--gold)}
+.card{position:relative;background:var(--karte);color:var(--tinte);border-radius:20px;padding:20px;display:flex;flex-direction:column;gap:14px;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+.frage{font-size:1.3rem;font-weight:700;margin:0}
+.fig{display:flex;justify-content:center}
+.fig svg{width:100%;max-width:460px;height:auto}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.opts button{font:inherit;cursor:pointer;padding:14px 10px;font-size:1.1rem;font-weight:700;border:2.5px solid #1b2559;border-radius:14px;background:#fff;color:#1b2559;box-shadow:0 4px 0 #1b2559;touch-action:manipulation}
+.opts button:disabled{cursor:default}
+.opts button.richtig{background:var(--okbg);border-color:var(--ok);color:var(--ok);box-shadow:0 4px 0 var(--ok)}
+.opts button.falsch{background:var(--errbg);border-color:var(--err);color:var(--err);box-shadow:0 4px 0 var(--err)}
+.num{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:1.2rem}
+.num input{font:inherit;font-size:1.3rem;width:6em;text-align:center;border:2.5px solid #1b2559;border-radius:12px;padding:8px;color:#111;background:#fff}
+.fb{padding:12px 16px;font-weight:700;border-radius:12px}
+.fb.ok{background:var(--okbg);color:var(--ok)} .fb.err{background:var(--errbg);color:var(--err)}
+
+.row{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+.ende{align-items:center;text-align:center}
+.ende .gross{display:flex;gap:10px}
+.ende .gross svg{width:64px;height:64px}
+.ende .frage{color:#1b2559}
+/* Sternflug */
+.flug{position:fixed;left:50%;top:45%;width:170px;height:170px;margin:-85px 0 0 -85px;z-index:50;pointer-events:none;filter:drop-shadow(0 0 25px rgba(255,213,74,.9))}
+.glitzer{position:fixed;z-index:49;width:10px;height:10px;border-radius:50%;background:#fff3b0;pointer-events:none;box-shadow:0 0 12px #ffd54a}
+.banner{background:linear-gradient(90deg,var(--gold),#ffe98a);color:#1b2559;font-weight:800;border-radius:14px;padding:10px 16px;text-align:center}
+.fuss{text-align:right;color:var(--leise);font-size:.82rem;font-style:italic;margin:6px 0 0}
+@media (max-width:640px){
+  .bahn{grid-template-columns:repeat(2,minmax(0,1fr))}.bahn .linie{display:none}
+  .levels{padding-left:0}.levels:before{display:none}.lv .badge{position:static;width:44px;height:44px;font-size:1.1rem;margin-bottom:8px}
+  .kreis{width:72px;height:72px;font-size:1.3rem}
+  .lv.master .bahn{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.fr{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1.1;margin:0 .12em;font-size:.95em}
+.fr span:first-child{border-bottom:2px solid currentColor;padding:0 .15em}
+.frage .fr{font-size:1em}
+.cG{color:#1565C0}.cW{color:#C2410C}.cP{color:#2e7d32}
+.num .einheit{font-weight:700}
+.opts button.gelb{background:#FFF3B0;border-color:#C99700;color:#7a5a00;box-shadow:0 4px 0 #C99700}
+.num input.gelb{background:#FFF3B0;border-color:#C99700}
+.fb.hinweis{background:#FFF3B0;color:#7a5a00}
+.fb > span{display:block;font-weight:400;color:var(--tinte);margin-top:4px}
+.fb span.fr{display:inline-flex;margin:0 .12em}.fb .fr span{display:block;margin:0}
+.form{display:flex;flex-direction:column;gap:16px;font-size:1.25rem}
+.glw,.glx{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.glb{display:inline-flex;flex-direction:column;align-items:center;gap:6px;font-weight:700}
+.glb .oben{border-bottom:3px solid #111;padding:0 6px 8px}
+.glb > span:last-child{min-height:52px;display:flex;align-items:center;gap:6px}
+.gleich{font-size:1.6rem;font-weight:700}
+.form input.fx{font:inherit;font-size:1.25rem;width:5em;text-align:center;border:2.5px solid #1b2559;border-radius:12px;padding:6px;color:#111;background:#fff}
+.form input.fx.satz{display:block;width:100%;box-sizing:border-box;text-align:left;margin-top:6px;font-weight:400}
+.form input.fx.gelb{background:#FFF3B0;border-color:#C99700}
+.form input.fx.gut{background:var(--okbg);border-color:var(--ok)}
+.form input.fx.schlecht{background:var(--errbg);border-color:var(--err)}
+.form .einheit,.satzlab{font-weight:700}
+.dot.gelb{background:#ffd54a;border-color:#ffd54a}
+.fehlz{font-weight:700;font-size:.95rem;background:rgba(255,255,255,.12);border:1.5px solid rgba(255,255,255,.3);border-radius:999px;padding:5px 14px}
+.lv.master,.lv.master.aktiv{background:#141014;border:2px solid #d4af37;box-shadow:0 0 40px rgba(212,175,55,.22)}
+.lv.master .badge{background:#d4af37;color:#2a1e00;border-color:#f5d77a}
+.master .tag{color:#d4af37;letter-spacing:.22em}
+.master h2,.master.zu h2{color:#f5d77a}
+.master .klein{color:#cbb98a}
+.master .zahl{color:#f5d77a}
+.master .bahn{grid-template-columns:repeat(5,minmax(0,1fr))}
+.master .bahn .linie{left:10%;right:10%;background:#4a3d2a}
+.master .bahn .linie i{background:#d4af37}
+.master .node.fertig .kreis{background:radial-gradient(circle at 35% 30%,#fff3c4,#d4af37);color:#2a1e00;border-color:#fff3c4}
+.master .node.jetzt .kreis{background:#fff;color:#141014;border-color:#d4af37;box-shadow:0 0 0 8px rgba(212,175,55,.25),0 0 30px rgba(212,175,55,.7)}
+.master .node.zu .kreis{background:#2a2228;color:#8a7a6a;border-color:#5a4a3a}
+.master .btn{background:#d4af37;color:#2a1e00;box-shadow:0 5px 0 #8a6d14}
+.mcred{display:flex;align-items:center;gap:4px;color:#f5d77a;font-weight:700}
+.mcred svg{width:32px;height:32px}
+.ende .mgross svg{width:90px;height:90px}
+.fehlz.zuviel{background:#ff6b6b;border-color:#ff6b6b;color:#fff}
+
+/* Szene Jahrmarkt am Abend */
+:root{--nacht1:#1f1036;--nacht2:#341544;--nacht3:#4e1f33;--leise:#f1d6c4}
+body{background:linear-gradient(rgba(255,255,255,.03) 1px,transparent 1px) 0 0/34px 34px,linear-gradient(90deg,rgba(255,255,255,.03) 1px,transparent 1px) 0 0/34px 34px,radial-gradient(700px 380px at 85% -5%,rgba(255,150,60,.32),transparent 70%),radial-gradient(640px 360px at 0% 30%,rgba(255,80,150,.18),transparent 70%),linear-gradient(180deg,var(--nacht1),var(--nacht2) 55%,var(--nacht3))!important;background-attachment:fixed!important}
+.cV{color:#6A1B9A}.cO{color:#C2410C}.cGr{color:#555}.cB{color:#1565C0}.mform{font-size:1.2rem;font-weight:700;white-space:nowrap}.mform .fx{font:inherit;font-weight:400;height:1.9em;border:2px solid #333;border-radius:6px;padding:0 .3em}.mhilf{font-size:.85rem;color:#555;margin-top:4px}
+/* ===== Probearbeit ===== */
+#zur{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:999px;background:rgba(10,8,40,.9);color:#fff;border:1.5px solid rgba(94,228,255,.85);box-shadow:0 0 10px rgba(94,228,255,.45);font:700 14px/1 Arial,sans-serif;text-decoration:none;align-self:flex-start}
+.lhwahl{display:flex;flex-direction:column;gap:18px;padding-left:66px}
+.lv .lvkopf h2{font-size:1.35rem}
+.lv button[disabled]{opacity:.5;cursor:not-allowed}
+.info{background:#fff8dc;color:#3a2f00;border-left:6px solid #d4a017;border-radius:12px;padding:12px 16px;font-size:.95rem}
+details.lehrer{color:var(--leise);font-size:.9rem}
+details.lehrer summary{cursor:pointer}
+details.lehrer .zeile{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:8px}
+details.lehrer input{width:10em;font-size:1rem}
+.verlauf .balken{display:flex;gap:10px;align-items:flex-end;height:150px;margin:10px 0}
+.bal{flex:0 0 52px;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;position:relative}
+.bfill{width:34px;border-radius:8px 8px 0 0;background:var(--gold)}
+.bfill.n1,.bfill.n2{background:#3ddc97}.bfill.n3{background:#ffd54a}.bfill.n4{background:#ffa64d}.bfill.n5,.bfill.n6{background:#ff6b6b}
+.blab{font-weight:800}.bdat{font-size:.7rem;color:var(--leise);text-align:center}
+.bar{position:sticky;top:0;z-index:20;background:rgba(43,23,69,.96);padding:10px 14px;border-radius:16px;border:1.5px solid var(--glasrand)}
+.aufg{gap:10px}
+.akopf{display:flex;justify-content:space-between;align-items:baseline;border-bottom:3px solid #1b2559;padding-bottom:4px}
+.akopf h3{margin:0;font-size:1.25rem;color:#1b2559}.akopf h3 small{font-weight:400;color:#666}
+.pkt{font-weight:700;color:#1b2559;white-space:nowrap;font-size:.9rem}
+.teil{padding:8px 0 4px;border-bottom:1px dashed #c9c9d6}.teil:last-child{border-bottom:0}
+.lab{color:#1b2559}
+.ttext{display:inline;font-size:1.08rem}
+.item{margin:10px 0 2px}
+.itext{font-size:1.05rem;margin-bottom:6px}
+.zeile{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:1.08rem}
+.zeile .fr input{margin-bottom:3px}
+input.eing{width:7em;font-size:1.15rem;padding:6px}
+.einh{font-weight:700}
+select{font:inherit;font-size:1.1rem;border:2.5px solid #1b2559;border-radius:10px;padding:5px 8px;background:#fff;color:#111}
+.wahl{display:flex;flex-wrap:wrap;gap:8px}
+.wbtn{font:inherit;font-size:1rem;cursor:pointer;border:2.5px solid #1b2559;background:#fff;color:#111;border-radius:12px;padding:8px 14px;min-height:44px}
+.wbtn.gew{background:#1b2559;color:#fff}
+.wbtn[disabled]{cursor:default}
+.korr .wbtn.richtig{outline:3px solid #1b7a3e;outline-offset:2px}
+.papier{font-size:.85rem;color:#555;margin-top:8px;font-style:italic}
+.laut{border:0;background:#e8f7fb;border-radius:50%;width:36px;height:36px;font-size:1.1rem;cursor:pointer;margin-left:6px;vertical-align:middle}
+.fig{margin:8px 0}.fig svg{max-width:470px}
+svg.kreis{max-width:220px!important}
+.tab{border-collapse:collapse;margin:8px 0;font-size:1rem}
+.tab th,.tab td{border:1.5px solid #1b2559;padding:5px 12px;text-align:left}.tab th{background:#eef0f8}
+.tab td.leer,.tab th:last-child{min-width:70px}
+.fuchsrech{background:#fff3e6;border:2px dashed #f29a00;border-radius:10px;padding:8px 12px;margin:8px 0;display:inline-block}
+.glg{display:inline-flex;align-items:center;gap:4px}
+input.eing.gut,select.gut{border-color:#1b7a3e;background:#e3f5e9}
+input.eing.schlecht,select.schlecht{border-color:#b3261e;background:#fdecea;color:#b3261e}
+input.eing.blau,select.blau{border-color:#1f5fbf;background:#e6efff;color:#1f5fbf}
+.mk{font-size:.95rem;font-weight:700}.mk.gut{color:#1b7a3e}.mk.schlecht{color:#b3261e}.mk.blau{color:#1f5fbf}
+.hint{background:#fff8dc;border-left:5px solid #d4a017;border-radius:8px;padding:6px 10px;margin:6px 0;font-size:.95rem;color:#3a2f00}
+.loes{background:#f3f6fb;border-radius:10px;padding:8px 12px;margin-top:10px;line-height:1.9}
+.ltitel{font-weight:700;color:#1b2559;font-size:.9rem;margin-bottom:2px}
+.selbst{background:#eefaf4;border-radius:10px;padding:8px 12px;margin-top:8px}
+.hk{display:flex;gap:10px;align-items:center;margin:6px 0;cursor:pointer}
+.hk input{width:24px;height:24px;flex:0 0 auto}
+.hk .pkt{margin-left:auto}
+.zstand{font-size:1.1rem;color:#1b2559}
+.ergebnis .ekopf{display:flex;justify-content:space-between;gap:14px;align-items:center;flex-wrap:wrap}
+.etag{font-size:.8rem;letter-spacing:.12em;color:#666;text-transform:uppercase}
+.ergebnis h2{margin:2px 0}
+.epkt{font-size:1.4rem}.epkt b{font-size:2rem;color:#1b2559}.zp{color:#b88a00;font-weight:700}
+.teilp{color:#444}
+.notebox{width:110px;height:110px;border-radius:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff}
+.notebox b{font-size:3.4rem;line-height:1}.notebox small{font-size:.85rem}
+.notebox.n1,.notebox.n2{background:#1b9e6a}.notebox.n3{background:#d9a400}.notebox.n4{background:#e07b00}.notebox.n5,.notebox.n6{background:#c0392b}
+.card .klein{color:#555}
+.empf{display:flex;flex-direction:column;gap:10px}
+.emp{display:flex;gap:12px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:#f6f6fa}
+.amp{flex:0 0 22px;height:22px;border-radius:50%;margin-top:2px;box-shadow:inset 0 0 0 2px rgba(0,0,0,.15)}
+.emp.rot .amp{background:#e74c3c}.emp.gelb .amp{background:#f1c40f}.emp.gruen .amp{background:#2ecc71}
+.emp.rot{background:#fdecea}.emp.gelb{background:#fff8dc}.emp.gruen{background:#e9f8ef}
+details.gutliste summary,details.alle summary{cursor:pointer;font-weight:700}
+details.alle{display:flex;flex-direction:column;gap:18px}
+details.alle>summary{color:#fff;margin-bottom:12px}
+a.btn{text-decoration:none;display:inline-block}
+@media (max-width:640px){.lhwahl{padding-left:0}.lhwahl .badge{display:none}}
+@media print{
+  html,body{background:#fff!important;color:#000}
+  #himmel,.noprint,#zur,.bar{display:none!important}
+  .card{box-shadow:none;border:1px solid #999;break-inside:auto}
+  .emp,.teil,.hint{break-inside:avoid}
+  .schule{color:#333!important}h1 span{color:#b88a00!important}h1{color:#000}
+  details.alle .card{margin-top:12px}
+  details.alle>summary{display:none}
+  .fuss{color:#000}
+  body{padding:0}
+}
+
+.card{color-scheme:light}
+input.eing:disabled,select:disabled{opacity:1;-webkit-text-fill-color:currentColor}
+input.eing{background:#fff;color:#111;border:2.5px solid #1b2559;border-radius:12px}
+.loes .glg{margin:6px 0}
+details.gutliste summary{color:#1b7a3e}
+.hk input{accent-color:#1b7a3e}
+
+.modal{position:fixed;inset:0;background:rgba(10,5,25,.7);display:flex;align-items:center;justify-content:center;z-index:100;padding:16px}
+.mbox{background:#fff;color:#111;border-radius:20px;padding:20px 24px;max-width:460px;font-size:1.1rem}
+.mbox p{margin:0 0 6px}
+.btn.grau{background:#e4e4ee;color:#1b2559;box-shadow:0 5px 0 #b9b9c8}
+
+.okbtn{font:inherit;font-size:.95rem;font-weight:800;cursor:pointer;border:0;border-radius:999px;padding:8px 14px;background:#00a97e;color:#fff;box-shadow:0 3px 0 #00694e;min-height:40px;touch-action:manipulation}
+.okbtn.fest{background:#e4e4ee;color:#1b2559;box-shadow:0 3px 0 #b9b9c8}
+input.eing.fest{background:#eef0f8;border-color:#8a90b5;color:#1b2559}
+.wahl.blink{animation:blink .9s}
+@keyframes blink{0%,100%{box-shadow:none}50%{box-shadow:0 0 0 4px #ffd54a;border-radius:12px}}
+input.eing.breit{width:11em}
+.kl{font-size:1.5rem;font-weight:300;color:#1b2559}
+.tasten{display:inline-flex;gap:4px;flex-wrap:wrap}
+.taste{font:inherit;font-size:1rem;font-weight:700;min-width:38px;min-height:38px;border-radius:9px;border:2px solid #1b2559;background:#eef0f8;color:#1b2559;cursor:pointer;touch-action:manipulation}
+.ihilfe{font-size:.8rem;color:#666;margin-top:3px}
+.fig svg{max-width:100%;height:auto}
+.ueber{text-decoration:overline;text-decoration-thickness:1.5px}
+.formel{display:inline-block;background:#eef0f8;border-radius:8px;padding:2px 10px;margin-top:4px;font-weight:700;color:#1b2559}
+table.glt{border-collapse:collapse;margin:4px 0}
+table.glt td{padding:1px 4px;white-space:nowrap}
+table.glt td.gl{text-align:right}table.glt td.gr{text-align:left}table.glt td.gu{color:#1f5fbf;padding-left:14px}
+svg.geo{display:block}
+</style></head><body>
+<svg id="himmel" aria-hidden="true"></svg>
+<div class="wrap">
+  <a id="zur" class="noprint" href="../">← Trainer</a>
+  <div class="top"><div><div class="schule">EMIL-PETRI-SCHULE ARNSTADT – MATHEMATIK KLASSE 7</div><h1>Probearbeit <span>Wahrscheinlichkeit</span></h1></div></div>
+  <main id="app"></main>
+  <p class="fuss">Erstellt von Marion Klugmann (Dezember 2026) mit freundlicher Unterstützung von Claude.</p>
+</div>
+<script>
+(function himmel(){const h=document.getElementById("himmel");let x="",seed=11;const r=()=>(seed=(seed*9301+49297)%233280)/233280;
+  /* Lichterketten oben, Riesenrad unten rechts – leise im Hintergrund */
+  const F=["#ffd54a","#ff6fae","#7fe3ff","#ffffff","#ffa24a"];
+  for(let b=0;b<3;b++){let d="";const y0=10+b*7;for(let i=0;i<=20;i++){const px=i*5,py=y0+6*Math.sin(i/20*Math.PI*2+b);d+=(i?" L":"M")+px+" "+py.toFixed(1);
+      x+=`<circle cx="${px}%" cy="${py.toFixed(1)}%" r="4" fill="${F[(i+b)%5]}" opacity="${(0.10+r()*0.10).toFixed(2)}"/>`;}}
+  x+=`<svg x="72%" y="58%" width="28%" height="42%" viewBox="0 0 200 200" preserveAspectRatio="xMidYMax meet" opacity=".14"><g fill="none" stroke="#ffd9a0" stroke-width="3"><circle cx="100" cy="95" r="80"/><circle cx="100" cy="95" r="10"/>`+
+     Array.from({length:12},(_,k)=>{const a=k*Math.PI/6;return `<line x1="100" y1="95" x2="${(100+80*Math.cos(a)).toFixed(1)}" y2="${(95+80*Math.sin(a)).toFixed(1)}"/><circle cx="${(100+80*Math.cos(a)).toFixed(1)}" cy="${(95+80*Math.sin(a)).toFixed(1)}" r="6" fill="#ffd9a0"/>`;}).join("")+
+     `<path d="M100 95 L60 200 M100 95 L140 200"/></g></svg>`;
+  h.innerHTML=x;})();
+(function(){
+/* ================= Gemeinsame Hilfen für alle Probearbeiten ================= */
+const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+const near=(a,b)=>Math.abs(a-b)<1e-9;
+const isInt=x=>near(x,Math.round(x));
+const de=(x,d=2)=>{const m=Math.pow(10,d);const v=Math.round(x*m)/m;return String(v).replace(".",",").replace("-","−");};
+const eur=x=>{const v=Math.round(x*100)/100;return (isInt(v)?String(Math.round(v)):v.toFixed(2).replace(".",","))+" €";};
+const eurZ=x=>{const v=Math.round(x*100)/100;return isInt(v)?String(Math.round(v)):v.toFixed(2).replace(".",",");};
+const pr=p=>de(p,2)+" %";
+const fr=(z,n)=>`<span class="fr"><span>${z}</span><span>${n}</span></span>`;
+const ggT=(a,b)=>{a=Math.abs(a);b=Math.abs(b);while(b){[a,b]=[b,a%b];}return a;};
+const kurz=(z,n)=>{const g=ggT(z,n)||1;return [z/g,n/g];};
+const frK=(z,n)=>{const [a,b]=kurz(z,n);return b===1?String(a):fr(a,b);};
+const bereich=(a,b,s)=>{const r=[];for(let x=a;x<=b+1e-9;x+=s)r.push(Math.round(x*1000)/1000);return r;};
+
+/* Eingaben */
+const NUM=o=>Object.assign({typ:"num",tol:0.005,unit:"",pre:"",pts:1,fehler:[]},o);
+const PROB=o=>Object.assign({typ:"num",prob:true,tol:0.0006,unit:"",pre:"",pts:1,fehler:[]},o);
+const SEL=o=>Object.assign({typ:"sel",pre:"",pts:1},o);
+const MENGE=o=>Object.assign({typ:"menge",pre:"",pts:1},o);
+const TERM=o=>Object.assign({typ:"term",pre:"",pts:1,vars:["x"],maxTerme:99,keineKlammer:false},o);
+const RW={text:"Mein Rechenweg ist vollständig und richtig.",pts:1};
+const AS={text:"Ich habe einen vollständigen Antwortsatz geschrieben.",pts:1};
+const RWAS={text:"Rechenweg und Antwortsatz sind vollständig und richtig.",pts:1};
+const withSp=(o,sp)=>Object.assign({},o,{spiel:sp});
+
+/* ---- Terme: kleiner Parser (x, y, a, b; Zahlen mit Komma; ·, *, :, /, ^, ², ³; Mal-Zeichen darf fehlen) ---- */
+function termParse(s){
+  if(s==null)return null;
+  s=String(s).replace(/−|–/g,"-").replace(/[·×*]/g,"*").replace(/:/g,"/").replace(/²/g,"^2").replace(/³/g,"^3").replace(/\s/g,"").replace(/,/g,".");
+  if(!s||!/^[0-9xyab+\-*/().^]+$/i.test(s))return null;
+  s=s.toLowerCase();let i=0;
+  const peek=()=>s[i];
+  function expr(){let v=term();while(peek()==="+"||peek()==="-"){const o=s[i++];const r=term();const l=v;v=o==="+"?(e=>l(e)+r(e)):(e=>l(e)-r(e));}return v;}
+  function term(){let v=unary();for(;;){const c=peek();if(c==="*"||c==="/"){i++;const r=unary();const l=v;v=c==="*"?(e=>l(e)*r(e)):(e=>l(e)/r(e));}
+      else if(c&&/[0-9xyab(.]/.test(c)){const r=power();const l=v;v=e=>l(e)*r(e);}else break;}return v;}
+  function unary(){if(peek()==="-"){i++;const r=unary();return e=>-r(e);}if(peek()==="+"){i++;return unary();}return power();}
+  function power(){const b=atom();if(peek()==="^"){i++;const ex=unary();return e=>Math.pow(b(e),ex(e));}return b;}
+  function atom(){const c=peek();if(c==="("){i++;const v=expr();if(peek()!==")")throw 0;i++;return v;}
+    if(c&&/[xyab]/.test(c)){i++;return e=>e[c];}
+    const m=/^(\d+\.?\d*|\.\d+)/.exec(s.slice(i));if(m){i+=m[0].length;const n=parseFloat(m[0]);return ()=>n;}throw 0;}
+  try{const f=expr();if(i!==s.length)return null;return f;}catch(e){return null;}
+}
+const TESTPUNKTE=[{x:1.37,y:-2.21,a:0.73,b:2.9},{x:-0.83,y:1.61,a:-1.4,b:0.5},{x:2.71,y:0.37,a:3.1,b:-1.7},{x:-3.13,y:-1.07,a:1.9,b:1.3},{x:0.29,y:4.3,a:-2.6,b:-0.9}];
+function termGleich(a,b){const f=typeof a==="function"?a:termParse(a),g=typeof b==="function"?b:termParse(b);if(!f||!g)return false;
+  return TESTPUNKTE.every(p=>{const u=f(p),v=g(p);return isFinite(u)&&isFinite(v)&&Math.abs(u-v)<=1e-7*Math.max(1,Math.abs(u),Math.abs(v));});}
+function anzahlSummanden(s){s=String(s).replace(/−|–/g,"-").replace(/\s/g,"");let d=0,n=1;for(let k=0;k<s.length;k++){const c=s[k];if(c==="(")d++;else if(c===")")d--;else if((c==="+"||c==="-")&&d===0&&k>0&&!/[*·×/(^]/.test(s[k-1]))n++;}return n;}
+/* Term schön schreiben: [[koeff, "x²"], [koeff, ""]] → "3x² − 2x + 5" */
+function TM(teile){let o="";teile.forEach(([k,v],idx)=>{if(near(k,0))return;const neg=k<0;const a=Math.abs(k);const ks=(v&&near(a,1))?"":de(a);
+  o+=(o?(neg?" − ":" + "):(neg?"−":""))+ks+v;});return o||"0";}
+/* Menge vergleichen */
+function mengeTokens(s){return (String(s||"").match(/\([^)]*\)|[^\s,;{}]+/g)||[]).map(t=>{t=t.replace(/\s/g,"").replace(/[|;,/]/g,"|").toLowerCase();if(t.includes("|")&&!t.startsWith("("))t="("+t+")";return t;}).filter(Boolean);}
+/* ================= Aufgabenpool Probearbeit „Zufall und Wahrscheinlichkeit“ =================
+   Nicht verwendet (echte Klassenarbeit): Glücksrad 1–8 / 1–10, Jonas/Lea Freiwürfe und Aufschläge, Lostrommel mit Haupt- und Kleingewinnen,
+   Münze + Glücksrad rot/blau/gelb, Augensumme 10/11 bzw. 3/4, Losspiel 1–12, Ben mit 60 Würfen, Tischtennis-Teilung 2 : 1,
+   Tombola am zweiten Tag, Lostrommel 50/20 Lose, zweimal Münze, Glücksrad rot/blau zweimal, Würfelspiel 1–3 gegen 4–6, Schulfest-Kino. */
+const UE=t=>`<span class="ueber">${t}</span>`;
+const PSTR=(z,n)=>`${frK(z,n)}`;
+const pDez=(z,n)=>de(z/n,4), pPr=(z,n)=>pr(Math.round(z/n*1000)/10);
+
+function zwOmega(lh){
+  const K=pick([
+    {txt:"Aus den Buchstaben des Wortes <b>FERIEN</b> wird ohne Hinsehen ein Kärtchen gezogen (jeder Buchstabe steht auf einem eigenen Kärtchen; die zwei E zählen als ein Ergebnis „E“).",om:["F","E","R","I","N"],
+      A:{name:"„Vokal“",el:["E","I"]},unm:"„Buchstabe Z“",sich:"„Buchstabe aus dem Wort FERIEN“",gegen:"„Konsonant“"},
+    {txt:"Aus den Spielkarten <b>2, 3, 4, 5, 6, 7, 8, 9</b> wird eine Karte gezogen.",om:["2","3","4","5","6","7","8","9"],
+      A:{name:"„Primzahl“",el:["2","3","5","7"]},unm:"„Zahl größer als 9“",sich:"„Zahl kleiner als 10“",gegen:"„keine Primzahl“"},
+    {txt:"Ein Glücksrad hat fünf gleich große Felder in den Farben <b>rot, gelb, grün, blau, lila</b>.",om:["rot","gelb","grün","blau","lila"],
+      A:{name:"„Ampelfarbe“",el:["rot","gelb","grün"]},unm:"„schwarz“",sich:"„eine der fünf Farben“",gegen:"„keine Ampelfarbe“"},
+    {txt:"Ein normaler Spielwürfel wird geworfen.",om:["1","2","3","4","5","6"],
+      A:{name:"„durch 3 teilbar“",el:["3","6"]},unm:"„Augenzahl 7“",sich:"„Augenzahl kleiner als 7“",gegen:"„nicht durch 3 teilbar“"}]);
+  const gegen=K.om.filter(x=>!K.A.el.includes(x));
+  const teile=[{lab:"",text:`${K.txt}<br>A := ${K.A.name}`,items:[
+    MENGE({pre:"a) Gib die Ergebnismenge an.",lbl:"Ω =",ans:K.om,spiel:"1a",hilfe:"Trenne die Ergebnisse mit Kommas."}),
+    MENGE({pre:"b) Gib das Ereignis A als Menge an.",lbl:"A =",ans:K.A.el,spiel:"1b"}),
+    MENGE({pre:`c) Gib das Gegenereignis ${UE("A")} als Menge an.`,lbl:UE("A")+" =",ans:gegen,spiel:"1c",mHint:"Das Gegenereignis enthält genau die Ergebnisse, die nicht in A liegen."})],selbst:[],
+    loes:`Ω = { ${K.om.join(", ")} }<br>A = { ${K.A.el.join(", ")} }<br>${UE("A")} = { ${gegen.join(", ")} }`}];
+  const it=teile[0].items;
+  if(lh===3){const v=pick([[K.unm,1],[K.sich,0],[K.A.name,2]]);it.push(SEL({pre:`d) Das Ereignis ${v[0]} ist …`,opts:["sicher","unmöglich","weder sicher noch unmöglich"],ans:v[1],spiel:"1b"}));
+    teile[0].loes+=`<br>${v[0]} ist ${["sicher","unmöglich","weder sicher noch unmöglich"][v[1]]}.`;}
+  else if(lh===2){const o=shuffle([K.unm,K.sich,K.A.name]);it.push(SEL({pre:"d) Welches Ereignis ist unmöglich?",opts:o,ans:o.indexOf(K.unm),spiel:"1b"}));teile[0].loes+=`<br>Unmöglich: ${K.unm}`;}
+  else{const o=shuffle([K.gegen,K.unm,K.sich]);it.push(SEL({pre:`d) Welches Ereignis ist ${UE("A")} in Worten?`,opts:o,ans:o.indexOf(K.gegen),spiel:"1c"}));teile[0].loes+=`<br>${UE("A")} := ${K.gegen}`;}
+  return {titel:"Aufgabe 1",teil:1,teile};
+}
+
+function zwHaeufig(lh){
+  const K=pick([
+    {t:(n,N)=>`Der Fuchs 🦊 wirft eine Reißzwecke ${N}-mal. Sie landet ${n}-mal mit der Spitze nach oben.`,e:"mit der Spitze nach oben",was:"Spitze oben"},
+    {t:(n,N)=>`Emma faltet einen Papierflieger und wirft ihn ${N}-mal. ${n}-mal landet er im Zielkreis.`,e:"im Zielkreis",was:"Treffer"},
+    {t:(n,N)=>`Ole spielt ein schweres Level in seinem Handyspiel ${N}-mal. ${n}-mal schafft er es.`,e:"geschafft",was:"geschafft"}]);
+  const [n,N]=pick(lh===3?[[8,20],[15,25],[6,10],[30,50],[9,20]]:lh===1?[[18,40],[34,50],[21,25],[36,80],[45,60]]:[[27,40],[38,50],[48,80],[33,60],[56,70]]);
+  const M=pick(lh===3?[100,200]:lh===1?[200,300,500]:[150,250,400]);const E=n/N*M;
+  if(!isInt(E))return zwHaeufig(lh);
+  return {titel:"Aufgabe 2",teil:1,teile:[
+    {lab:"a)",text:`${K.t(n,N)} Gib die relative Häufigkeit für „${K.was}“ ${lh===3?"als Bruch":"als Bruch oder Dezimalzahl"} und in Prozent an.`,items:[PROB({pre:"relative Häufigkeit:",ans:n/N,spiel:"2a",fehler:[{w:N/n,h:"Bruch umgedreht: Anzahl der Treffer durch Anzahl der Versuche."}]}),NUM({pre:"in Prozent:",ans:n/N*100,unit:"%",spiel:"2a",tol:0.05})],selbst:[],
+      loes:`h = ${fr(n,N)}${frK(n,N)!==fr(n,N)?" = "+frK(n,N):""} = ${pDez(n,N)} = ${pr(n/N*100)}`},
+    {lab:"b)",text:`Wie oft ist das Ergebnis „${K.was}“ bei ${M} Versuchen ungefähr zu erwarten?`,items:[NUM({pre:"ungefähr",ans:E,unit:"-mal",spiel:"2c",fehler:[{w:n*M/100,h:"Rechne mit der relativen Häufigkeit (Anteil), nicht mit der Anzahl."}]})],selbst:[withSp({text:"Ich habe relative Häufigkeit · Anzahl der Versuche gerechnet (oder Verhältnis).",pts:1},"2c")],
+      loes:`${frK(n,N)} · ${M} = ${E}`}]};
+}
+
+function zwLaplace(lh){
+  if(lh===3){const [N,k]=pick([[20,5],[25,5],[40,10],[30,6],[50,10]]);const s=pick(["Zitrone","Kirsche","Erdbeere"]);
+    return {titel:"Aufgabe 3",teil:1,teile:[{lab:"",text:`In einer Tüte sind ${N} Bonbons. ${k} davon schmecken nach ${s}, die anderen nach Cola. Du ziehst ohne Hinsehen ein Bonbon.`,items:[
+      PROB({pre:`a) P(${s}) als Bruch:`,ans:k/N,spiel:"3b",fehler:[{w:N/k,h:"Günstige Ergebnisse geteilt durch alle Ergebnisse."},{w:k/(N-k),h:"Teile durch alle Bonbons, nicht nur durch die Cola-Bonbons."}]}),
+      NUM({pre:`&nbsp;&nbsp;&nbsp;in Prozent:`,ans:k/N*100,unit:"%",spiel:"3b"}),
+      NUM({pre:"b) Wie viele Cola-Bonbons sind in der Tüte?",ans:N-k,unit:"",spiel:"3c"}),
+      PROB({pre:"c) P(Cola):",ans:(N-k)/N,spiel:"3c"})],selbst:[withSp({text:"P(Cola) über das Gegenereignis (1 − P) oder durch Abzählen richtig berechnet.",pts:1},"3c")],
+      loes:`P(${s}) = ${fr(k,N)} = ${frK(k,N)} = ${pr(k/N*100)}<br>Cola: ${N} − ${k} = ${N-k}<br>P(Cola) = 1 − ${frK(k,N)} = ${frK(N-k,N)} (= ${pr((N-k)/N*100)})`}]};}
+  let r,g,y,w,N;do{r=rnd(3,8);g=rnd(2,6);y=rnd(3,8);w=rnd(2,6);N=r+g+y+w;}while(N%4!==0&&N%5!==0||N>30);
+  const teile=[{lab:"",text:`In einer Tüte Gummibärchen sind ${r} rote, ${g} grüne, ${y} gelbe und ${w} weiße. Du ziehst ohne Hinsehen eins.`,items:[
+    PROB({pre:"a) P(rot) =",ans:r/N,spiel:"3b",fehler:[{w:r/(N-r),h:"Teile durch die Anzahl aller Gummibärchen."}]}),
+    PROB({pre:"b) P(rot oder gelb) =",ans:(r+y)/N,spiel:"3b",fehler:[{w:r*y/(N*N),h:"„oder“: Die günstigen Ergebnisse werden zusammengezählt."}]}),
+    PROB({pre:"c) P(nicht grün) =",ans:(N-g)/N,spiel:"3c",fehler:[{w:g/N,h:"Das ist P(grün). Gesucht ist das Gegenereignis: 1 − P(grün)."}]})],
+    selbst:[withSp({text:"b) Günstige Ergebnisse (rot und gelb) zusammengezählt und durch alle geteilt.",pts:1},"3b")],
+    loes:`insgesamt ${N} Gummibärchen<br>P(rot) = ${fr(r,N)}${frK(r,N)!==fr(r,N)?" = "+frK(r,N):""}<br>P(rot oder gelb) = ${fr(r+y,N)}${frK(r+y,N)!==fr(r+y,N)?" = "+frK(r+y,N):""}<br>P(nicht grün) = 1 − ${fr(g,N)} = ${fr(N-g,N)}${frK(N-g,N)!==fr(N-g,N)?" = "+frK(N-g,N):""}`}];
+  if(lh===1){/* grüne dazulegen, damit P(grün) = 1/q */let q,x;const cand=[];for(const qq of [2,3,4,5])for(let xx=1;xx<=20;xx++)if((g+xx)*qq===N+xx)cand.push([qq,xx]);
+    if(!cand.length)return zwLaplace(lh);[q,x]=pick(cand);
+    teile.push({lab:"d)",text:`Wie viele grüne Gummibärchen muss man dazulegen, damit P(grün) = ${fr(1,q)} ist?`,items:[NUM({pre:"Man muss",ans:x,unit:"grüne dazulegen",spiel:"3c"})],selbst:[withSp({text:"Systematisch probiert oder überlegt (grün : alle = 1 : "+q+") und die Probe gemacht.",pts:1},"3c")],
+      loes:`Probe: ${g} + ${x} = ${g+x} grüne von ${N} + ${x} = ${N+x} → ${fr(g+x,N+x)} = ${fr(1,q)}`});}
+  else{let x=null;for(let xx=1;xx<=30;xx++)if((r+xx)*2===N+xx){x=xx;break;}if(x===null)return zwLaplace(lh);
+    teile.push({lab:"d)",text:`Ist das Ziehen hier ein Laplace-Experiment, wenn man nur die <b>Farbe</b> notiert? Und wie viele rote muss man dazulegen, damit P(rot) = ${fr(1,2)} ist?`,
+      items:[SEL({pre:"",opts:["Ja, jede Farbe ist gleich wahrscheinlich.","Nein, die Farben kommen unterschiedlich oft vor."],ans:new Set([r,g,y,w]).size===1?0:1,spiel:"3a"}),NUM({pre:"rote dazulegen:",ans:x,unit:"",spiel:"3c"})],selbst:[],
+      loes:`${new Set([r,g,y,w]).size===1?"Ja":"Nein"}: Die Farben haben unterschiedlich viele Gummibärchen, also sind sie nicht gleich wahrscheinlich.<br>${r} + ${x} = ${r+x} rote von ${N+x} → ${fr(r+x,N+x)} = ${fr(1,2)}`});}
+  return {titel:"Aufgabe 3",teil:1,teile};
+}
+
+function zwZweistufig(lh){
+  if(lh===3){const K=pick([{t:"Ein Glücksrad hat zwei gleich große Felder: Stern (S) und Herz (H). Es wird zweimal gedreht.",a:"S",b:"H",ev:"zweimal Herz",el:["(H|H)"]},
+                          {t:"In einem Beutel liegen eine Kugel mit A und eine Kugel mit B. Du ziehst eine Kugel, legst sie zurück und ziehst noch einmal.",a:"A",b:"B",ev:"zweimal die gleiche Kugel",el:["(A|A)","(B|B)"]}]);
+    const om=[`(${K.a}|${K.a})`,`(${K.a}|${K.b})`,`(${K.b}|${K.a})`,`(${K.b}|${K.b})`];
+    return {titel:"Aufgabe 4",teil:1,teile:[{lab:"",text:`${K.t}<br>A := „${K.ev}“`,items:[
+      NUM({pre:"a) Wie viele Ergebnisse gibt es?",ans:4,unit:"",spiel:"4a",fehler:[{w:3,h:"Achte auf die Reihenfolge: ("+K.a+"|"+K.b+") und ("+K.b+"|"+K.a+") sind verschiedene Ergebnisse."}]}),
+      MENGE({pre:"b) Gib die Ergebnismenge an.",lbl:"Ω =",ans:om,spiel:"4a",hilfe:"Schreibe jedes Paar in Klammern mit senkrechtem Strich: (erster Zug|zweiter Zug)."}),
+      MENGE({pre:"c) Gib A als Menge an.",lbl:"A =",ans:K.el,spiel:"4b"}),
+      PROB({pre:"d) P(A) =",ans:K.el.length/4,spiel:"4c"})],selbst:[],
+      loes:`Ω = { ${om.join(", ")} } → 4 Ergebnisse<br>A = { ${K.el.join(", ")} }<br>P(A) = ${fr(K.el.length,4)}${K.el.length===2?" = "+fr(1,2):""}`}]};}
+  const om=[];for(const z of [1,2,3,4])for(const m of ["W","Z"])om.push(`(${z}|${m})`);
+  const ev=pick([{n:"„gerade Zahl und Wappen“",el:["(2|W)","(4|W)"]},{n:"„Zahl kleiner als 3 und Zahl-Seite“",el:["(1|Z)","(2|Z)"]},{n:"„Augenzahl 4 oder Wappen“",el:["(1|W)","(2|W)","(3|W)","(4|W)","(4|Z)"]}]);
+  const d=pick([{n:"einen Pasch (zwei gleiche Augenzahlen)",z:6},{n:"die Augensumme 9",z:4},{n:"zwei gerade Augenzahlen",z:9},{n:"das Augenprodukt 12",z:4}]);
+  return {titel:"Aufgabe 4",teil:1,teile:[
+    {lab:"",text:`Ein Tetraeder-Würfel mit den Zahlen 1 bis 4 wird geworfen, danach eine Münze (W = Wappen, Z = Zahl).`,items:[
+      NUM({pre:"a) Wie viele Ergebnisse gibt es?",ans:8,unit:"",spiel:"4a",fehler:[{w:6,h:"Zu jeder der 4 Zahlen gibt es 2 Münzseiten: 4 · 2."}]}),
+      MENGE({pre:"&nbsp;&nbsp;&nbsp;&nbsp;Gib alle Ergebnisse als Paare an.",lbl:"Ω =",ans:om,spiel:"4a",hilfe:"Schreibe jedes Paar in Klammern mit senkrechtem Strich: (Zahl|Münzseite)."}),
+      MENGE({pre:`b) A := ${ev.n}. Gib A als Menge an.`,lbl:"A =",ans:ev.el,pts:2,spiel:"4b"}),
+      PROB({pre:"c) P(A) =",ans:ev.el.length/8,spiel:"4c"})],selbst:[],
+      loes:`Ω = { ${om.join(", ")} } → 4 · 2 = 8 Ergebnisse<br>A = { ${ev.el.join(", ")} }<br>P(A) = ${fr(ev.el.length,8)}${frK(ev.el.length,8)!==fr(ev.el.length,8)?" = "+frK(ev.el.length,8):""}`},
+    {lab:"d)",text:`Ein roter und ein blauer Würfel werden geworfen. Berechne die Wahrscheinlichkeit für ${d.n}.`,items:[PROB({pre:"P =",ans:d.z/36,spiel:"4c",fehler:[{w:d.z/12,h:"Zwei Würfel haben 6 · 6 = 36 Ergebnisse."},{w:d.z/21,h:"Rot und Blau sind verschieden: Es gibt 36 Ergebnisse, nicht 21."}]})],
+      selbst:[withSp({text:"Günstige Paare aufgeschrieben (z. B. in einer Tabelle) und durch 36 geteilt.",pts:1},"4c")],
+      loes:`36 mögliche Paare; günstig: ${d.z} → P = ${fr(d.z,36)} = ${frK(d.z,36)}`}]};
+}
+
+function zwFair(lh){
+  if(lh===3){const v=pick([{du:[1,2,3],f:[8,9,10]},{du:[2,4,6,8,10],f:[1,3,5,7,9]},{du:[1,2],f:[7,8,9,10]},{du:[1,2,3,4],f:[9,10]}]);
+    const pd=v.du.length/10,pf=v.f.length/10;const fair=near(pd,pf);
+    return {titel:"Aufgabe 5",teil:1,teile:[{lab:"",sach:true,text:`Spiel mit dem Fuchs 🦊 am Glücksrad mit den Zahlen 1 bis 10 (alle Felder gleich groß): Du gewinnst bei ${v.du.join(", ")}. Der Fuchs gewinnt bei ${v.f.join(", ")}. Bei allen anderen Zahlen wird neu gedreht.`,items:[
+      PROB({pre:"P(du gewinnst) =",ans:pd,spiel:"5b"}),PROB({pre:"P(Fuchs gewinnt) =",ans:pf,spiel:"5b"}),SEL({pre:"Ist das Spiel fair?",opts:["Ja, fair","Nein, unfair"],ans:fair?0:1,spiel:"5b"})],selbst:[],
+      loes:`P(du) = ${fr(v.du.length,10)}, P(Fuchs) = ${fr(v.f.length,10)} → ${fair?"gleich groß, also fair":"verschieden, also unfair"}`}]};}
+  const v=pick([{du:"einer Zahl, die durch 4 teilbar ist",dz:[4,8,12,16,20],fu:"einer Primzahl größer als 10",fz:[11,13,17,19]},
+                {du:"einer geraden Zahl größer als 14",dz:[16,18,20],fu:"einer ungeraden Zahl kleiner als 6",fz:[1,3,5]},
+                {du:"einer Quadratzahl",dz:[1,4,9,16],fu:"einer Zahl zwischen 10 und 15",fz:[11,12,13,14]}]);
+  const pd=v.dz.length/20,pf=v.fz.length/20;const fair=v.dz.length===v.fz.length;
+  const teile=[{lab:"a)",sach:true,text:`Beim Sportfest gibt es ein Losspiel mit den Losen 1 bis 20. Du gewinnst bei ${v.du}, der Fuchs 🦊 bei ${v.fu}. Sonst wird neu gezogen. Berechne P(du) und P(Fuchs).`,
+    items:[PROB({pre:"P(du) =",ans:pd,spiel:"5b"}),PROB({pre:"P(Fuchs) =",ans:pf,spiel:"5b"}),SEL({pre:"Ist das Spiel fair?",opts:["Ja, fair","Nein, unfair"],ans:fair?0:1,spiel:"5b"})],selbst:[],
+    loes:`du: { ${v.dz.join(", ")} } → P = ${fr(v.dz.length,20)}<br>Fuchs: { ${v.fz.join(", ")} } → P = ${fr(v.fz.length,20)}<br>${fair?"Gleich groß → fair":"Verschieden → unfair"}`}];
+  const [n,N,S]=pick([[12,50,800],[9,30,450],[18,60,700],[7,25,600]]);const H=n/N*S;
+  const ctx=pick([`In der Mensa wurden ${N} zufällig ausgewählte Schüler gefragt, ob sie einen Veggie-Tag wollen. ${n} sagen ja. Die Schule hat ${S} Schüler.`,`Für einen Schul-Podcast wurden ${N} zufällig ausgewählte Schüler befragt. ${n} würden ihn hören. Die Schule hat ${S} Schüler.`]);
+  if(!isInt(H*10))return zwFair(lh);
+  teile.push({lab:"b)",text:`${ctx} Wie viele Schüler sind das hochgerechnet ungefähr?`,items:[NUM({pre:"ungefähr",ans:H,unit:"Schüler",tol:1.01,spiel:"5a",fehler:[{w:n*S/100,h:"Rechne mit dem Anteil "+n+" von "+N+"."}]})],selbst:lh===2?[withSp({text:"Anteil der Stichprobe mit der Gesamtzahl multipliziert.",pts:1},"5a")]:[],
+    loes:`${fr(n,N)} · ${S} = ${isInt(H)?H+" Schüler":de(H,1)+" ≈ "+Math.round(H)+" Schüler"}`});
+  if(lh===2){const o=["Nein, Fußballer sind nicht typisch für alle Schüler.","Ja, weil viele Schüler befragt wurden.","Ja, Hauptsache es wurde gefragt."];const oo=shuffle(o);
+    teile.push({lab:"c)",text:`Tim will wissen, wie viele Schüler Sport mögen. Er fragt nur die Spieler seiner Fußballmannschaft. Ist seine Umfrage aussagekräftig?`,items:[SEL({pre:"",opts:oo,ans:oo.indexOf(o[0]),spiel:"5a"})],selbst:[],loes:`Nein: Die Stichprobe muss zufällig aus allen Schülern gewählt sein. Fußballer mögen fast alle Sport.`});}
+  else{/* Teilungsproblem, erster mit 4 Siegen, Stand 3 : 1 */const topf=pick([32,40,48,64]);const tom=topf/8,lena=topf-tom;
+    teile.push({lab:"c)",sach:true,text:`Lena und Tom spielen gleich gut Badminton. Wer zuerst <b>4</b> Spiele gewinnt, bekommt ${topf} Gummibärchen-Punkte. Beim Stand 3 : 1 für Lena müssen sie aufhören. Wie viele Punkte bekommt Lena bei einer gerechten Teilung?`,
+      items:[NUM({pre:"Lena:",ans:lena,unit:"Punkte",spiel:"5c",fehler:[{w:topf*3/4,h:"Teile nicht nach dem Spielstand, sondern nach den Gewinnchancen für die restlichen Spiele."}]})],selbst:[withSp({text:"Mögliche Spielverläufe überlegt: Tom gewinnt nur, wenn er die nächsten 3 Spiele gewinnt (P = ⅛).",pts:1},"5c")],
+      loes:`Tom gewinnt nur mit drei Siegen hintereinander: ${fr(1,2)} · ${fr(1,2)} · ${fr(1,2)} = ${fr(1,8)}.<br>Lena: ${fr(7,8)} von ${topf} = ${lena} Punkte, Tom: ${tom} Punkte`});}
+  return {titel:"Aufgabe 5",teil:1,teile};
+}
+
+function zwDeuten(lh){
+  const fel=pick([4,5]);const v=pick(["normal","auffaellig"]);const N=v==="normal"?fel*10:pick([800,1000]);
+  const erw=N/fel;const beob=v==="normal"?erw+pick([-3,2,3,-2]):Math.round(N*0.4);
+  const o=["Ja, das Rad ist sicher manipuliert.","Nein, bei so wenigen Drehungen sind solche Abweichungen normal.","Wahrscheinlich schon, denn bei so vielen Drehungen ist die Abweichung sehr groß."];
+  const ans=v==="normal"?1:2;
+  return {titel:"Aufgabe 6",teil:1,teile:[{lab:"",text:`Mia dreht ein Glücksrad mit ${fel} gleich großen Feldern, eines davon ist blau. Bei ${N} Drehungen kommt ${beob}-mal Blau. Mia sagt: „Das Rad ist gezinkt!“`,
+    items:[NUM({pre:"a) relative Häufigkeit von Blau in Prozent:",ans:beob/N*100,unit:"%",tol:0.05,spiel:"2a"}),NUM({pre:"b) Wie oft erwartet man Blau bei "+N+" Drehungen?",ans:erw,unit:"-mal",spiel:"2c"}),SEL({pre:"c) Hat Mia recht?",opts:o,ans,spiel:"2b"})],selbst:[],
+    loes:`${fr(beob,N)} = ${pr(beob/N*100)}<br>Erwartet: ${fr(1,fel)} · ${N} = ${erw}<br>${ans===1?"Bei wenigen Versuchen schwankt die relative Häufigkeit stark – kein Beweis für ein gezinktes Rad.":"Bei sehr vielen Versuchen liegt die relative Häufigkeit nahe an der Wahrscheinlichkeit ("+pr(100/fel)+"). "+pr(beob/N*100)+" ist viel zu weit weg."}`}]};
+}
+
+function zwZusatz(lh){
+  if(lh===3){const p=pick([[1,4,80],[1,5,60],[1,3,90]]);
+    return {titel:"Zusatzaufgabe ★",teil:1,zusatz:true,teile:[{lab:"",text:`Bei einem Glücksrad gewinnt man mit der Wahrscheinlichkeit ${fr(p[0],p[1])}. Wie oft gewinnt man bei ${p[2]} Drehungen ungefähr?`,items:[NUM({pre:"ungefähr",ans:p[2]/p[1],unit:"-mal",pts:2})],selbst:[],loes:`${fr(1,p[1])} · ${p[2]} = ${p[2]/p[1]}`}]};}
+  if(lh===2){const [n,N,F]=pick([[96,400,50],[150,600,40],[72,300,25]]);const p=n/N;
+    return {titel:"Zusatzaufgabe ★",teil:1,zusatz:true,teile:[{lab:"",text:`Ein Glücksrad hat ${F} gleich große Felder, einige davon sind Gewinnfelder. Bei ${N} Drehungen gab es ${n}-mal Gewinn. Schätze P(Gewinn) und wie viele Gewinnfelder das Rad ungefähr hat.`,
+      items:[PROB({pre:"P(Gewinn) ≈",ans:p,tol:0.002}),NUM({pre:"Gewinnfelder ≈",ans:p*F,unit:"",tol:0.51})],selbst:[],loes:`P ≈ ${fr(n,N)} = ${pr(p*100)}<br>${pr(p*100)} von ${F} Feldern ≈ ${de(p*F)} Felder`}]};}
+  return {titel:"Zusatzaufgabe ★",teil:1,zusatz:true,teile:[{lab:"",text:`Ein roter und ein blauer Würfel werden geworfen. Was ist wahrscheinlicher: Augensumme 7 oder ein Pasch? Gib die Wahrscheinlichkeit für die Augensumme 7 an.`,
+    items:[SEL({pre:"",opts:["Augensumme 7","Pasch","beide gleich wahrscheinlich"],ans:2}),PROB({pre:"P(Augensumme 7) =",ans:6/36})],selbst:[],
+    loes:`Summe 7: (1|6), (2|5), (3|4), (4|3), (5|2), (6|1) → ${fr(6,36)} = ${fr(1,6)}<br>Pasch: (1|1) … (6|6) → ${fr(6,36)} = ${fr(1,6)} → beide gleich wahrscheinlich`}]};
+}
+
+const CFG={
+  titel:"Wahrscheinlichkeit",tkey:"trainer-wahrscheinlichkeit-v1",pkey:"probearbeit-wahrscheinlichkeit-v1",
+  levels:[
+    {nr:1,name:"Zufallsexperimente",spiele:[["1a","1-1","Zufallsexperimente"],["1b","1-2","Ereignisse"],["1c","1-3","Gegenereignis"]]},
+    {nr:2,name:"Vom Ausprobieren zur Wahrscheinlichkeit",spiele:[["2a","2-1","Häufigkeiten"],["2b","2-2","Viele Versuche"],["2c","2-3","Schätzen"]]},
+    {nr:3,name:"Laplace-Wahrscheinlichkeiten",spiele:[["3a","3-1","Laplace oder nicht?"],["3b","3-2","P berechnen"],["3c","3-3","Gegenereignis & Sachaufgaben"]]},
+    {nr:4,name:"Zweistufige Zufallsexperimente",spiele:[["4a","4-1","Ergebnisse auflisten"],["4b","4-2","Ereignisse als Menge"],["4c","4-3","P durch Abzählen"]]},
+    {nr:5,name:"Wahrscheinlichkeit im Alltag",spiele:[["5a","5-1","Umfragen"],["5b","5-2","Fair oder unfair?"],["5c","5-3","Teilungsproblem",[1]]]}],
+  teile:[{sek:45*60,kurz:"45 Minuten",name:""}],
+  punkte:lh=>({teile:[lh===3?20:30],z:2}),
+  hilfs:lh=>lh===1?"ohne Taschenrechner":"Taschenrechner erlaubt",
+  info:"Die Wahrscheinlichkeitsrechnung begann mit einem Glücksspiel: 1654 fragte der Spieler Chevalier de Méré den Mathematiker Blaise Pascal, wie man den Einsatz eines abgebrochenen Spiels gerecht teilt. Pascal schrieb darüber mit Pierre de Fermat – das war die Geburt der Wahrscheinlichkeitsrechnung.",
+  erzeuge:lh=>{const A=[zwOmega(lh),zwHaeufig(lh),zwLaplace(lh),zwZweistufig(lh),zwFair(lh)];if(lh!==3)A.push(zwDeuten(lh));A.push(zwZusatz(lh));return A;}
+};
+/* ================= Probearbeit · Oberfläche (für alle Stoffgebiete; Inhalt kommt aus CFG) ================= */
+const TKEY=CFG.tkey, PKEY=CFG.pkey, CODE_H=1428710757;
+const NEED={1:3,2:2,3:1};
+const SPIEL={};CFG.levels.forEach(l=>l.spiele.forEach(([id,nr,name,fuer])=>SPIEL[id]={id,nr,name,lv:l.nr,lvname:l.name,fuer:fuer||[1,2,3]}));
+const ALLE=Object.keys(SPIEL);
+const codeHash=t=>{let h=5381;for(const c of t)h=(h*33^c.charCodeAt(0))>>>0;return h;};
+const ladeJ=(k,d)=>{try{const r=localStorage.getItem(k);return r?JSON.parse(r):d;}catch(e){return d;}};
+let T=ladeJ(TKEY,{stars:{},lehrer:false});T.stars=T.stars||{};
+let P=Object.assign({lehrer:false,versuche:[],lauf:null,letzte:null},ladeJ(PKEY,{}));
+const save=()=>{try{localStorage.setItem(PKEY,JSON.stringify(P));}catch(e){}};
+const stars=id=>T.stars[id]||0;
+const pflicht=lh=>ALLE.filter(id=>SPIEL[id].fuer.includes(lh));
+const offenFuer=lh=>P.lehrer||T.lehrer||pflicht(lh).every(id=>stars(id)>=NEED[lh]);
+const geschafft=lh=>pflicht(lh).filter(id=>stars(id)>=NEED[lh]).length;
+const app=document.getElementById("app");
+const sternR=(n,m)=>"★".repeat(Math.min(n,m))+"☆".repeat(Math.max(0,m-n));
+const mmss=s=>{s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0");};
+const deP=x=>de(Math.round(x*2)/2,1);
+const noteVon=pz=>pz>=91.5?1:pz>=80?2:pz>=60?3:pz>=45?4:pz>=25?5:6;
+const LHname={1:"Lernhaus 1",2:"Lernhaus 2",3:"Lernhaus 3"};
+const TEILE=CFG.teile, MEHRTEILIG=TEILE.length>1;
+let uhr=null;
+function frage(text,ja,neinText){const d=document.createElement("div");d.className="modal";d.innerHTML=`<div class="mbox"><p>${text}</p><div class="bossrow"><button class="btn gold" data-m="ja">${neinText===null?"OK":"Ja"}</button>${neinText===null?"":`<button class="btn grau" data-m="nein">${neinText||"Nein"}</button>`}</div></div>`;document.body.appendChild(d);
+  d.querySelector('[data-m="ja"]').onclick=()=>{d.remove();ja();};const n=d.querySelector('[data-m="nein"]');if(n)n.onclick=()=>d.remove();}
+
+/* ---------- Startseite ---------- */
+function start(){
+  clearInterval(uhr);T=ladeJ(TKEY,{stars:{},lehrer:false});T.stars=T.stars||{};
+  let h=`<p class="sub">Deine Generalprobe für die Klassenarbeit: ${TEILE.map(t=>t.kurz).join(", ")}. Jedes Mal kommen neue Aufgaben. Ob du richtig liegst, erfährst du erst bei der Auswertung. Rechenwege und Antwortsätze schreibst du wie in der echten Arbeit auf Papier oder in deinen Hefter – eingetippt wird nur das Ergebnis. Nach jedem Ergebnis tippst du auf <b>OK ➜</b> (oder Enter): Dann ist das Feld gesichert und es geht automatisch zum nächsten Feld. Mit <b>✎ ändern</b> kannst du es wieder öffnen.</p>`;
+  if(P.lauf)h+=`<section class="lv aktiv"><div class="lvkopf"><div><div class="tag">ANGEFANGEN</div><h2>Deine Probearbeit läuft noch</h2><div class="klein">${LHname[P.lauf.lh]}${MEHRTEILIG?" · Teil "+P.lauf.teil:""}. Die Uhr läuft weiter.</div></div></div><div class="bossrow"><button class="btn gold" id="weiter">Weiterschreiben</button><button class="btn hell" id="verwerfen">Verwerfen</button></div></section>`;
+  h+=`<div class="lhwahl">`;
+  for(const lh of [1,2,3]){const o=offenFuer(lh),m=CFG.punkte(lh),g=geschafft(lh),n=pflicht(lh).length;
+    h+=`<section class="lv ${o?"aktiv":"zu"}"><div class="badge">${o?"📝":"🔒"}</div><div class="lvkopf"><div><div class="tag">${LHname[lh].toUpperCase()}</div><h2>Probearbeit ${LHname[lh]}</h2>
+      <div class="klein">${m.teile.map((p,i)=>MEHRTEILIG?`Teil ${i+1}: ${p} P.`:`${p} Punkte`).join(" · ")} · Zusatzaufgabe: ${m.z} P. · ${CFG.hilfs(lh)}</div>
+      <div class="klein">${o?"Freigeschaltet.":`Erscheint, wenn jedes Spiel für dein Lernhaus in Level 1 bis ${CFG.levels.length} mindestens ${sternR(NEED[lh],NEED[lh])} hat. Geschafft: ${g} von ${n} Spielen.`}</div></div></div>
+      ${o?`<div class="bossrow"><button class="btn ${P.lauf?"hell":"gold"}" data-start="${lh}" ${P.lauf?"disabled":""}>📝 Probearbeit starten</button></div>`:""}</section>`;}
+  h+=`</div>`;
+  if(P.letzte)h+=`<div class="bossrow"><button class="btn hell" id="letzte">Letzte Auswertung ansehen</button></div>`;
+  if(P.versuche.length){const v=P.versuche.slice(-8);
+    h+=`<section class="lv verlauf"><div class="tag">DEIN VERLAUF</div><div class="balken">${v.map(x=>`<div class="bal"><div class="bfill n${x.note}" style="height:${Math.max(6,x.pz)}%"></div><div class="blab">${x.note}</div><div class="bdat">${x.datum}<br>LH ${x.lh}</div></div>`).join("")}</div>
+      <div class="klein">${v.map((x,i)=>`Versuch ${P.versuche.length-v.length+i+1}: ${deP(x.p)} von ${x.max} P.${x.z?` + ${deP(x.z)} ZP`:""} (${Math.round(x.pz)} %) → Note ${x.note}`).join("<br>")}</div></section>`;}
+  h+=`<div class="info"><b>Schon gewusst?</b> ${CFG.info}</div>`;
+  h+=`<details class="lehrer"><summary>Für Lehrkräfte</summary><div class="zeile"><input id="code" type="password" placeholder="Lehrer-Code" autocomplete="off"><button class="btn hell" id="codeok">Alle Probearbeiten freischalten</button>${P.lehrer?`<button class="btn hell" id="sperr">Wieder sperren</button>`:""}</div><div class="klein" id="codemsg"></div></details>`;
+  app.innerHTML=h;
+  app.querySelectorAll("[data-start]").forEach(b=>b.addEventListener("click",()=>neueArbeit(+b.dataset.start)));
+  const w=document.getElementById("weiter");if(w)w.onclick=arbeit;
+  const vw=document.getElementById("verwerfen");if(vw)vw.onclick=()=>frage("Angefangene Probearbeit wirklich verwerfen?",()=>{P.lauf=null;save();start();});
+  const l=document.getElementById("letzte");if(l)l.onclick=()=>auswertung(P.letzte,2);
+  document.getElementById("codeok").onclick=()=>{const c=document.getElementById("code").value.trim();if(codeHash(c)===CODE_H){P.lehrer=true;save();start();}else document.getElementById("codemsg").textContent="Der Code stimmt nicht.";};
+  const sp=document.getElementById("sperr");if(sp)sp.onclick=()=>{P.lehrer=false;save();start();};
+  window.scrollTo(0,0);
+}
+function neueArbeit(lh){P.lauf={lh,aufgaben:CFG.erzeuge(lh),antw:{},fest:{},teil:1,t:[Date.now()]};save();arbeit();}
+
+/* ---------- Eingaben zeichnen ---------- */
+const TASTEN=["x","²","·","(",")","−"];
+function itemHTML(it,k,val,korr){
+  const dis=korr?"disabled":"";const v=val==null?"":val;
+  const mark=korr?korr.html:"";
+  if(it.typ==="num"||it.typ==="term"||it.typ==="menge"){
+    const fest=!korr&&P.lauf&&P.lauf.fest&&P.lauf.fest[k];
+    const breit=it.typ==="num"?"":" breit";
+    const im=it.typ==="num"?'inputmode="decimal"':'inputmode="text" autocapitalize="off" spellcheck="false"';
+    const inp=`<input class="eing${breit} ${korr?korr.cls:""} ${fest?"fest":""}" ${im} enterkeyhint="next" autocomplete="off" data-k="${k}" data-typ="${it.typ}" value="${String(v).replace(/"/g,"&quot;")}" ${dis} ${fest?"readonly":""} aria-label="Ergebnis">`;
+    const ok=korr?"":`<button type="button" class="okbtn ${fest?"fest":""}" data-ok="${k}">${fest?"✎ ändern":"OK ➜"}</button>`;
+    const tasten=(!korr&&it.typ==="term")?`<span class="tasten" data-for="${k}">${(it.tasten||TASTEN).map(t=>`<button type="button" class="taste" data-t="${t}" tabindex="-1">${t}</button>`).join("")}</span>`:"";
+    let feld;
+    if(it.bruch)feld=`<span class="fr"><span>${inp}</span><span>${it.bruch}</span></span>`;
+    else if(it.typ==="menge")feld=`${it.lbl||""} <span class="kl">{</span>${inp}<span class="kl">}</span>`;
+    else feld=(it.lbl?it.lbl+" ":"")+inp+(it.unit?` <span class="einh">${it.unit}</span>`:"")+(it.post?` ${it.post}`:"");
+    feld+=ok+tasten;
+    const hilfeT=it.hilfe||(it.prob?"als Bruch (mit /), Dezimalzahl oder in Prozent":"");const hilfe=(!korr&&hilfeT)?`<div class="ihilfe">${hilfeT}</div>`:"";
+    if(it.inline)return `<div class="item"><div class="zeile">${it.pre} ${feld}${mark}</div>${hilfe}</div>`;
+    return `<div class="item">${it.pre?`<div class="itext">${it.pre}</div>`:""}${it.svg?`<div class="fig">${it.svg}</div>`:""}<div class="zeile">${feld}${mark}</div>${hilfe}</div>`;}
+  if(it.inline){return `<div class="item"><div class="zeile">${it.pre}<select data-k="${k}" ${dis} class="${korr?korr.cls:""}"><option value=""> ? </option>${it.opts.map((o,i)=>`<option value="${i}" ${String(v)===String(i)?"selected":""}>${o}</option>`).join("")}</select>${it.post||""}${mark}</div></div>`;}
+  return `<div class="item">${it.pre?`<div class="itext">${it.pre}</div>`:""}${it.svg?`<div class="fig">${it.svg}</div>`:""}<div class="wahl">${it.opts.map((o,i)=>`<button type="button" class="wbtn ${String(v)===String(i)?"gew":""} ${korr&&i===it.ans?"richtig":""}" data-k="${k}" data-o="${i}" ${dis}>${o}</button>`).join("")}</div>${mark}</div>`;
+}
+const vorlesen=t=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t.replace(/<svg[\s\S]*?<\/svg>/g," ").replace(/<[^>]+>/g," ").replace(/🦊/g,"").replace(/€/g," Euro").replace(/%/g," Prozent"));u.lang="de-DE";u.rate=.92;speechSynthesis.speak(u);}catch(e){}};
+function tabelleHTML(tb){return `<table class="tab"><tr>${tb.kopf.map(x=>`<th>${x}</th>`).join("")}</tr>${tb.zeilen.map(z=>`<tr>${z.map(x=>`<td>${x}</td>`).join("")}</tr>`).join("")}</table>`;}
+function teilPunkte(t){return (t.gruppe||0)+t.items.reduce((a,i)=>a+i.pts,0)+t.selbst.reduce((a,s)=>a+s.pts,0);}
+
+/* ---------- Arbeit schreiben ---------- */
+function arbeit(){
+  const L=P.lauf;if(!L)return start();
+  const teil=L.teil;const lh=L.lh;const TT=TEILE[teil-1];
+  let h=`<div class="bar noprint"><span class="titel">Probearbeit${MEHRTEILIG?" · Teil "+teil:""}<small>${TT.name?TT.name+" · ":""}${CFG.hilfs(lh)} · ${LHname[lh]}</small></span><span id="uhr" class="fehlz"></span><button class="btn hell" id="abbr">Abbrechen</button></div>`;
+  L.aufgaben.forEach((a,ai)=>{if(a.teil!==teil)return;
+    const pts=a.teile.reduce((s,t)=>s+teilPunkte(t),0);
+    h+=`<section class="card aufg"><div class="akopf"><h3>${a.titel}</h3><span class="pkt">${deP(pts)} ${a.zusatz?"Zusatzpunkte":"P."}</span></div>`;
+    a.teile.forEach((t,ti)=>{
+      const sp=lh===3&&t.sach&&t.text.replace(/<svg[\s\S]*?<\/svg>/g,"").replace(/<[^>]+>/g,"").length>110?`<button class="laut noprint" data-laut="${ai}-${ti}" aria-label="Vorlesen">🔊</button>`:"";
+      h+=`<div class="teil">${t.lab?`<b class="lab">${t.lab}</b> `:""}<div class="ttext">${t.text}${sp}</div>${t.svg?`<div class="fig">${t.svg}</div>`:""}${t.tabelle?tabelleHTML(t.tabelle):""}${t.items.map((it,ii)=>itemHTML(it,`${ai}-${ti}-${ii}`,L.antw[`${ai}-${ti}-${ii}`],null)).join("")}${t.selbst.length?`<div class="papier">✏️ ${t.papier||("Rechenweg"+(t.sach?" und Antwortsatz":""))} auf Papier</div>`:""}</div>`;});
+    h+=`</section>`;});
+  const letzter=teil===TEILE.length;
+  h+=`<div class="bossrow noprint">${letzter?`<button class="btn gold" id="ab2">Probearbeit abgeben</button>`:`<button class="btn gold" id="ab1">Teil ${teil} abgeben – weiter zu Teil ${teil+1}</button>`}</div>`;
+  app.innerHTML=h;
+  L.fest=L.fest||{};
+  const felder=()=>[...app.querySelectorAll("input.eing,select,.wahl")];
+  const weiter=el=>{const f=felder();const i=f.indexOf(el);for(let j=i+1;j<f.length;j++){const n=f[j];if(n.tagName==="INPUT"&&n.readOnly)continue;n.scrollIntoView({block:"center",behavior:"smooth"});
+      if(n.classList.contains("wahl")){n.classList.add("blink");setTimeout(()=>n.classList.remove("blink"),900);if(document.activeElement)document.activeElement.blur();}else n.focus({preventScroll:true});return;}
+    if(document.activeElement)document.activeElement.blur();const ab=document.getElementById("ab1")||document.getElementById("ab2");if(ab)ab.scrollIntoView({block:"center",behavior:"smooth"});};
+  const festmachen=(i,an)=>{const b=app.querySelector(`[data-ok="${i.dataset.k}"]`);L.fest[i.dataset.k]=an;save();i.readOnly=an;i.classList.toggle("fest",an);if(b){b.classList.toggle("fest",an);b.textContent=an?"✎ ändern":"OK ➜";}};
+  const merke=i=>{if(i.value.includes("*"))i.value=i.value.replace(/\*/g,"·");if(i.dataset.typ==="term"&&/\^2/.test(i.value))i.value=i.value.replace(/\^2/g,"²");L.antw[i.dataset.k]=i.value;save();};
+  app.querySelectorAll("input.eing").forEach(i=>{i.addEventListener("input",()=>merke(i));
+    i.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();if(!i.readOnly)festmachen(i,true);weiter(i);}});});
+  app.querySelectorAll(".okbtn").forEach(b=>b.addEventListener("click",()=>{const i=app.querySelector(`input.eing[data-k="${b.dataset.ok}"]`);if(i.readOnly){festmachen(i,false);i.focus();i.select();}else{festmachen(i,true);weiter(i);}}));
+  app.querySelectorAll(".taste").forEach(b=>{b.addEventListener("mousedown",e=>e.preventDefault());b.addEventListener("click",()=>{const i=app.querySelector(`input.eing[data-k="${b.parentNode.dataset.for}"]`);if(!i||i.readOnly)return;
+    const s=i.selectionStart??i.value.length,e=i.selectionEnd??i.value.length;i.value=i.value.slice(0,s)+b.dataset.t+i.value.slice(e);i.focus();i.setSelectionRange(s+b.dataset.t.length,s+b.dataset.t.length);merke(i);});});
+  app.querySelectorAll("select").forEach(s=>s.addEventListener("change",()=>{L.antw[s.dataset.k]=s.value;save();if(s.value!=="")weiter(s);}));
+  app.querySelectorAll(".wbtn").forEach(b=>b.addEventListener("click",()=>{L.antw[b.dataset.k]=b.dataset.o;save();app.querySelectorAll(`.wbtn[data-k="${b.dataset.k}"]`).forEach(x=>x.classList.toggle("gew",x===b));weiter(b.closest(".wahl"));}));
+  app.querySelectorAll("[data-laut]").forEach(b=>b.addEventListener("click",()=>{const [ai,ti]=b.dataset.laut.split("-").map(Number);vorlesen(L.aufgaben[ai].teile[ti].text);}));
+  document.getElementById("abbr").onclick=()=>frage("Probearbeit abbrechen? Deine Eingaben gehen verloren.",()=>{P.lauf=null;save();start();});
+  const b1=document.getElementById("ab1");if(b1)b1.onclick=()=>frage(`Teil ${teil} abgeben? Danach kannst du ihn nicht mehr ändern.`,naechsterTeil);
+  const b2=document.getElementById("ab2");if(b2)b2.onclick=()=>frage("Probearbeit jetzt abgeben?",()=>abgabe(false));
+  clearInterval(uhr);tick();uhr=setInterval(tick,1000);window.scrollTo(0,0);
+}
+function tick(){const L=P.lauf;if(!L){clearInterval(uhr);return;}
+  const rest=TEILE[L.teil-1].sek-(Date.now()-L.t[L.teil-1])/1000;
+  const u=document.getElementById("uhr");if(u){u.textContent="⏱ noch "+mmss(rest);u.classList.toggle("zuviel",rest<=300);}
+  if(rest<=0){if(L.teil<TEILE.length){naechsterTeil();frage(`Die Zeit für Teil ${L.teil-1} ist um. Jetzt geht es mit Teil ${L.teil} weiter.`,()=>{},null);}else abgabe(true);}}
+function naechsterTeil(){const L=P.lauf;L.teil++;L.t[L.teil-1]=Date.now();save();arbeit();}
+
+/* ---------- Bewerten ---------- */
+function zahl(s,prob){if(s==null)return null;s=String(s).replace(/−|–/g,"-").replace(/\s/g,"");if(!s)return null;
+  const proz=s.includes("%");
+  if(/\//.test(s)){const m=/^(-?\d+(?:[.,]\d+)?)\/(-?\d+(?:[.,]\d+)?)$/.exec(s.replace(/[^0-9,.\-\/]/g,""));if(!m)return null;const a=parseFloat(m[1].replace(",",".")),b=parseFloat(m[2].replace(",","."));return b?a/b:null;}
+  s=s.replace(/[^0-9,.\-]/g,"");if(!s||s==="-")return null;
+  if(/^-?[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(s))s=s.replace(/\./g,"");
+  if(s.includes(","))s=s.replace(/\./g,"").replace(",",".");
+  let v=parseFloat(s);if(!isFinite(v))return null;if(prob&&proz)v/=100;return v;}
+function bewerteItem(it,val){
+  if(it.typ==="sel"){if(val==null||val==="")return {st:"leer",p:0};return +val===it.ans?{st:"ok",p:it.pts}:{st:"falsch",p:0,hint:(it.fehlerSel||{})[+val]};}
+  if(val==null||String(val).trim()==="")return {st:"leer",p:0};
+  if(it.typ==="menge"){const a=new Set(mengeTokens(val)),b=new Set(it.ans.map(x=>mengeTokens(x)[0]));
+    const gleich=a.size===b.size&&[...b].every(x=>a.has(x));if(gleich)return {st:"ok",p:it.pts};
+    const fehlt=[...b].filter(x=>!a.has(x)).length,zuviel=[...a].filter(x=>!b.has(x)).length;
+    return {st:"falsch",p:0,hint:fehlt&&!zuviel?"Es fehlen noch Elemente in deiner Menge.":zuviel&&!fehlt?"In deiner Menge sind Elemente, die nicht dazugehören.":(it.mHint||null)};}
+  if(it.typ==="term"){const f=termParse(val);if(!f)return {st:"falsch",p:0,hint:"Dein Term ließ sich nicht lesen. Prüfe Klammern und Rechenzeichen."};
+    if(it.check){const r=it.check(val,f);if(r)return r;}
+    if(!termGleich(f,it.ans)){for(const fe of it.fehler||[])if(termGleich(f,fe.w))return {st:"falsch",p:0,hint:fe.h};return {st:"falsch",p:0};}
+    const s=String(val);
+    if(it.keineKlammer&&/[()]/.test(s))return {st:"falsch",p:0,hint:"Die Klammer ist noch nicht aufgelöst."};
+    if(anzahlSummanden(s)>it.maxTerme)return it.halb?{st:"blau",p:it.pts/2,hint:"Dein Term stimmt, ist aber noch nicht vollständig zusammengefasst."}:{st:"falsch",p:0,hint:"Dein Term ist noch nicht vollständig zusammengefasst."};
+    if(it.form==="faktor"){const m=/^([^()]*)\((.*)\)$/.exec(s.replace(/\s/g,""));const fak=m&&(m[1].replace(/[·*]$/,"")||"1");
+      if(!m||!termGleich(fak,it.faktor)&&!termGleich("-("+fak+")",it.faktor))return {st:"blau",p:it.pts/2,hint:`Richtig, aber nicht so weit wie möglich ausgeklammert. Der größte gemeinsame Faktor ist ${it.faktorText}.`};}
+    return {st:"ok",p:it.pts};}
+  const v=zahl(val,it.prob);if(v==null)return {st:"falsch",p:0,hint:"Deine Eingabe ließ sich nicht als Zahl lesen."};
+  if(Math.abs(v-it.ans)<=it.tol+1e-9)return {st:"ok",p:it.pts};
+  for(const f of it.fehler||[])if(Math.abs(v-f.w)<=Math.max(it.tol,0.005)+1e-9&&Math.abs(f.w-it.ans)>it.tol)return {st:"falsch",p:0,hint:f.h};
+  if(Math.abs(v-it.ans)<=Math.max(it.tol*10,Math.abs(it.ans)*0.01))return {st:"blau",p:it.pts/2,hint:"Knapp daneben – prüfe das Runden."};
+  if(it.prob&&Math.abs(v/100-it.ans)<=it.tol+1e-9)return {st:"blau",p:it.pts/2,hint:"Hast du das Prozentzeichen vergessen? Als Zahl ohne % wäre das viel zu groß."};
+  return {st:"falsch",p:0};}
+function richtigWert(it){if(it.typ==="sel")return it.opts[it.ans];if(it.typ==="menge")return "{ "+it.ans.join(", ")+" }";if(it.typ==="term")return it.ansText||it.ans;
+  if(it.ansText)return it.ansText;return (it.unit==="€"?eurZ(it.ans):de(it.ans,4))+(it.unit?" "+it.unit:"");}
+function auswerten(V){
+  const nT=TEILE.length;const pt=new Array(nT).fill(0);let z=0;const proSpiel={};const hints=[];
+  V.aufgaben.forEach((a,ai)=>a.teile.forEach((t,ti)=>{
+    let tp=0;const res=t.items.map((it,ii)=>{const k=`${ai}-${ti}-${ii}`;const r=bewerteItem(it,V.antw[k]);
+      if(r.hint&&r.st!=="ok")hints.push({titel:a.titel+(t.lab?" "+t.lab:""),h:r.hint});return r;});
+    if(t.gruppe){const ok=res.filter(r=>r.st==="ok").length,n=res.length;tp+=ok===n?t.gruppe:ok===n-1?t.gruppe/2:0;}
+    res.forEach(r=>tp+=r.p);
+    t.selbst.forEach((s,si)=>{if(V.selbst[`${ai}-${ti}-s${si}`])tp+=s.pts;});
+    if(a.zusatz)z+=tp;else pt[a.teil-1]+=tp;
+    if(!a.zusatz){
+      t.items.forEach((it,ii)=>{if(!it.spiel)return;const e=proSpiel[it.spiel]||(proSpiel[it.spiel]={p:0,m:0});const m=t.gruppe?t.gruppe/t.items.length:it.pts;e.m+=m;e.p+=t.gruppe?(res[ii].st==="ok"?m:0):res[ii].p;});
+      t.selbst.forEach((s,si)=>{if(!s.spiel)return;const e=proSpiel[s.spiel]||(proSpiel[s.spiel]={p:0,m:0});e.m+=s.pts;if(V.selbst[`${ai}-${ti}-s${si}`])e.p+=s.pts;});}
+  }));
+  const r2=x=>Math.round(x*2)/2;const ptr=pt.map(r2);z=r2(z);const m=CFG.punkte(V.lh);const max=m.teile.reduce((a,b)=>a+b,0);const sum=ptr.reduce((a,b)=>a+b,0);
+  const pz=Math.min(100,(sum+z)/max*100);
+  return {pt:ptr,sum,z,max,pz,note:noteVon(pz),proSpiel,hints,teilMax:m.teile};
+}
+function abgabe(zeit){clearInterval(uhr);const L=P.lauf;
+  const d=new Date();const V={lh:L.lh,aufgaben:L.aufgaben,antw:L.antw,selbst:{},datum:`${d.getDate()}.${d.getMonth()+1}.`,zeit,nr:P.versuche.length};
+  P.letzte=V;P.lauf=null;const E=auswerten(V);P.versuche.push({datum:V.datum,lh:V.lh,p:E.sum,z:E.z,max:E.max,pz:E.pz,note:E.note});save();
+  auswertung(V,1);}
+function speichereVersuch(V){const E=auswerten(V);const x=P.versuche[V.nr];if(x)Object.assign(x,{p:E.sum,z:E.z,pz:E.pz,note:E.note});P.letzte=V;save();}
+
+/* ---------- Auswertung ---------- */
+function korrHTML(V,nurAnsicht){
+  let h="";
+  V.aufgaben.forEach((a,ai)=>{
+    h+=`<section class="card aufg korr"><div class="akopf"><h3>${a.titel}${MEHRTEILIG?` <small>· Teil ${a.teil}</small>`:""}</h3></div>`;
+    a.teile.forEach((t,ti)=>{
+      h+=`<div class="teil">${t.lab?`<b class="lab">${t.lab}</b> `:""}<div class="ttext">${t.text}</div>${t.svg?`<div class="fig">${t.svg}</div>`:""}${t.tabelle?tabelleHTML(t.tabelle):""}`;
+      t.items.forEach((it,ii)=>{const k=`${ai}-${ti}-${ii}`;const r=bewerteItem(it,V.antw[k]);
+        const cls=r.st==="ok"?"gut":r.st==="blau"?"blau":"schlecht";
+        const mk=r.st==="ok"?` <span class="mk gut">✓</span>`:`<span class="mk ${r.st==="blau"?"blau":"schlecht"}">${r.st==="leer"?"keine Antwort":"✗"} · richtig: <b>${richtigWert(it)}</b></span>${r.hint?`<div class="hint">💡 ${r.hint}</div>`:""}`;
+        h+=itemHTML(it,k,V.antw[k],{cls,html:mk});});
+      h+=`<div class="loes"><div class="ltitel">Musterlösung</div>${t.loes}</div>`;
+      if(t.selbst.length){h+=`<div class="selbst"><div class="ltitel">Vergleiche mit deinem Rechenweg und hake ehrlich ab:</div>${t.selbst.map((s,si)=>{const k=`${ai}-${ti}-s${si}`;return `<label class="hk"><input type="checkbox" data-s="${k}" ${V.selbst[k]?"checked":""} ${nurAnsicht?"disabled":""}> ${s.text} <span class="pkt">${deP(s.pts)} P.</span></label>`;}).join("")}</div>`;}
+      h+=`</div>`;});
+    h+=`</section>`;});
+  return h;
+}
+function auswertung(V,schritt){
+  clearInterval(uhr);const E=auswerten(V);
+  let h="";
+  if(schritt===1){
+    h+=`<section class="card"><h2 style="margin:0">Schritt 1: Korrigiere deine Rechenwege</h2><p class="frage" style="font-weight:400">${V.zeit?"Die Zeit ist abgelaufen – deine Arbeit wurde abgegeben. ":""}Die Ergebnisse hat der Computer schon geprüft. Vergleiche jetzt deine Rechenwege und Antwortsätze mit der Musterlösung und hake ab, was bei dir stimmt. Sei ehrlich – sonst stimmt die Prognose nicht!</p><div class="zstand" id="zstand"></div></section>`;
+    h+=korrHTML(V,false);
+    h+=`<div class="bossrow noprint"><button class="btn gold" id="fertig">Fertig – zur Auswertung</button></div>`;
+    app.innerHTML=h;
+    const upd=()=>{const e=auswerten(V);document.getElementById("zstand").innerHTML=`Zwischenstand: <b>${deP(e.sum)} von ${e.max} Punkten</b>${e.z?` + ${deP(e.z)} Zusatzpunkte`:""}`;};
+    app.querySelectorAll("[data-s]").forEach(c=>c.addEventListener("change",()=>{V.selbst[c.dataset.s]=c.checked;speichereVersuch(V);upd();}));
+    upd();
+    document.getElementById("fertig").onclick=()=>{speichereVersuch(V);auswertung(V,2);};
+    window.scrollTo(0,0);return;}
+  T=ladeJ(TKEY,{stars:{},lehrer:false});T.stars=T.stars||{};
+  const need=NEED[V.lh];
+  const liste=ALLE.filter(id=>E.proSpiel[id]&&E.proSpiel[id].m>0).map(id=>{const e=E.proSpiel[id];return Object.assign({q:e.p/e.m,p:e.p,m:e.m},SPIEL[id]);}).sort((a,b)=>a.q-b.q);
+  const ampel=q=>q>=0.8?"gruen":q>=0.5?"gelb":"rot";
+  h+=`<section class="card ergebnis"><div class="ekopf"><div><div class="etag">Probearbeit · ${LHname[V.lh]} · ${V.datum}</div><h2>Deine Auswertung</h2>
+    <div class="epkt"><b>${deP(E.sum)}</b> von ${E.max} Punkten${E.z?` <span class="zp">+ ${deP(E.z)} Zusatzpunkte</span>`:""}</div>
+    <div class="teilp">${MEHRTEILIG?E.pt.map((p,i)=>`Teil ${i+1}: ${deP(p)} von ${E.teilMax[i]} P.`).join(" · ")+" · ":""}${Math.round(E.pz)} %</div></div>
+    <div class="notebox n${E.note}"><small>Prognose</small><b>${E.note}</b></div></div>
+    <p class="klein">Die Note ist nur eine Prognose: ab 91,5 % Note 1, ab 80 % Note 2, ab 60 % Note 3, ab 45 % Note 4, ab 25 % Note 5. Zusatzpunkte zählen mit.</p></section>`;
+  h+=`<section class="card"><h2 style="margin:0">Das solltest du noch üben</h2><p class="klein">Rot zuerst, dann Gelb. Für ${LHname[V.lh]} brauchst du in jedem deiner Spiele ${sternR(need,need)}.</p><div class="empf">`;
+  const zuUeben=liste.filter(x=>x.q<0.8);
+  if(!zuUeben.length)h+=`<div class="emp gruen"><span class="amp"></span><div><b>Super! 🦊</b> In allen Spielen hast du mindestens 80 % geschafft. Hol dir im Trainer Bonussterne oder probier das Master-Level.</div></div>`;
+  zuUeben.forEach(x=>{const s=stars(x.id);h+=`<div class="emp ${ampel(x.q)}"><span class="amp"></span><div><b>Spiel ${x.nr} „${x.name}“</b> <span class="klein">(Level ${x.lv} ${x.lvname}) · ${deP(x.p)} von ${deP(x.m)} P.</span><br>${s<need?`Du hast dort ${sternR(s,3)} – spiele, bis du ${sternR(need,3)} hast.`:(s>=3?`Du hast dort schon ${sternR(s,3)}. Spiele trotzdem noch eine Runde – das bringt Bonussterne.`:`Du hast dort schon ${sternR(s,3)}. Spiele trotzdem noch eine Runde zum Wiederholen.`)}</div></div>`;});
+  h+=`</div>`;
+  const gut=liste.filter(x=>x.q>=0.8);
+  if(gut.length)h+=`<details class="gutliste"><summary>Das sitzt schon (${gut.length} Spiele)</summary>${gut.map(x=>`<div class="emp gruen"><span class="amp"></span><div>Spiel ${x.nr} „${x.name}“ · ${deP(x.p)} von ${deP(x.m)} P.</div></div>`).join("")}</details>`;
+  h+=`<div class="bossrow noprint"><a class="btn" href="../">Zum Trainer</a></div></section>`;
+  if(E.hints.length){const uniq=[];E.hints.forEach(x=>{if(!uniq.some(u=>u.h===x.h))uniq.push(x);});
+    h+=`<section class="card"><h2 style="margin:0">Diese Fehler sind dir passiert</h2>${uniq.map(x=>`<div class="hint">💡 <b>${x.titel}:</b> ${x.h}</div>`).join("")}</section>`;}
+  h+=`<div class="bossrow noprint"><button class="btn gold" id="druck">🖨 Auswertung drucken</button><button class="btn hell" id="korr">Rechenwege nochmal ansehen</button><button class="btn hell" id="neu">Zur Startseite</button></div>`;
+  h+=`<details class="alle"><summary class="noprint">Alle Aufgaben mit Lösungen</summary>${korrHTML(V,true)}</details>`;
+  app.innerHTML=h;
+  document.getElementById("druck").onclick=()=>{const d=app.querySelector("details.alle");if(d)d.open=true;try{window.print();}catch(e){}};
+  document.getElementById("korr").onclick=()=>auswertung(V,1);
+  document.getElementById("neu").onclick=start;
+  window.scrollTo(0,0);
+}
+start();
+
+})();
+</script>
+</body></html>
